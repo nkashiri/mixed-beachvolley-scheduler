@@ -4,9 +4,13 @@ A single, self-contained web page (`index.html`) that builds a **fair 2-vs-2 rou
 beach volleyball tournament, then runs the tournament day with you: live match status, scores, individual
 standings and heatmaps that show the schedule is balanced.
 
-- **No install, no server, no internet.** It is one HTML file with plain JavaScript; it runs entirely in your browser.
+- **No install, no server of your own.** It is one HTML file with plain JavaScript that runs in your browser, offline too.
 - **Two tournament types:** *two categories* (mixed pairs, e.g. men + women) or *one category* (open pairs from a single pool).
+- **Live view for players and spectators (optional):** publish the tournament and share a link; visitors watch the
+  schedule, scores and standings update by themselves. See [Online viewing](#online-viewing).
 - **English / Italiano** interface (switch in the top-right corner).
+
+**Use it online:** https://nkashiri.github.io/mixed-beachvolley-scheduler/
 
 > Version 1 of this project was three Python scripts (`mixedmatches_v1.0.py`, `player_assign_v1.0.py`,
 > `make_scoresheet_v1.0.py`) plus sample outputs. They have been replaced by this page and are still
@@ -23,6 +27,7 @@ standings and heatmaps that show the schedule is balanced.
   - [3. Save your tournament](#3-save-your-tournament)
   - [4. Run the tournament day](#4-run-the-tournament-day)
   - [5. Standings and heatmaps](#5-standings-and-heatmaps)
+- [Online viewing](#online-viewing)
 - [What the schedule guarantees](#what-the-schedule-guarantees)
 - [The algorithm](#the-algorithm)
   - [Two categories (mixed pairs)](#two-categories-mixed-pairs)
@@ -37,11 +42,13 @@ standings and heatmaps that show the schedule is balanced.
 
 ## Quick start
 
-1. Download `index.html` (or clone the repo).
-2. Open it in **Chrome or Edge** (Firefox and Safari work too, but without folder saving — see [below](#3-save-your-tournament)).
+1. Open https://nkashiri.github.io/mixed-beachvolley-scheduler/, or download `index.html` and open it from your
+   computer (that works offline).
+2. Use **Chrome or Edge** if you want folder saving (Firefox and Safari work too, but without it — see [below](#3-save-your-tournament)).
 3. Type the player names, click **🟢 Generate Optimized Schedule**.
 4. Play. Enter scores as matches finish; standings update by themselves.
 5. Click **⬇️ Export Data (JSON)** now and then so you never lose results.
+6. Optional: switch on **🌐 Publish online** so players can follow along on their phones ([Online viewing](#online-viewing)).
 
 ---
 
@@ -93,8 +100,9 @@ The page remembers the folder for next time. Tournaments already in that folder 
 can reopen one by selecting it.
 
 > Chrome and Edge often block folder access when the file is opened by double-click (`file://`). If the
-> button does nothing, either serve the file locally (for example `python3 -m http.server` in the repo folder,
-> then open `http://localhost:8000`) or use the JSON method below.
+> button does nothing, use the online page (https://nkashiri.github.io/mixed-beachvolley-scheduler/), serve the
+> file locally (for example `python3 -m http.server` in the repo folder, then open `http://localhost:8000`) or
+> use the JSON method below.
 
 **Export / Import JSON (every browser).** **⬇️ Export Data (JSON)** downloads the whole tournament (names,
 schedule, scores, statuses, settings) as one file; **⬆️ Import Data (JSON)** loads it back exactly as it was.
@@ -139,6 +147,69 @@ done and ongoing matches.
 | Oppositions A vs B | times an A player faced a B player across the net |
 
 Darker = more often. When extra matches are switched on, cells changed by them are outlined in light blue.
+
+---
+
+## Online viewing
+
+Players and spectators can follow a tournament on their phones while the organizer runs it on a laptop. The
+laptop stays the master copy: after every change the page also sends a copy of the tournament online, and
+visitors see that copy, read-only.
+
+### For the organizer
+
+1. Generate the schedule as usual and give the tournament a name. The name becomes part of the public link.
+2. In **🌐 Publish online**, type a password (at least 6 characters) and switch on **Publish online and keep it
+   updated**.
+3. Share the link that appears (**📋 Copy link**), for example
+   `https://nkashiri.github.io/mixed-beachvolley-scheduler/?t=beach-cup-rimini`.
+
+From then on every change (scores, statuses, extra matches) goes online a second or two later; quick edits are
+sent together. If the connection drops, the page says so and retries every 30 seconds. A phone hotspot is enough.
+Keep saving to a folder or exporting JSON as usual.
+
+- The first publish of a name claims it with your password. Anyone publishing under the same name needs the same
+  password; otherwise the page asks for another name.
+- The password is remembered on this device, so after a reload, or when you reopen the saved tournament,
+  publishing resumes by itself.
+- Switching publishing off stops the updates; visitors keep seeing the last version. **Remove online copy**
+  deletes it.
+- Generating a tournament under a different name never overwrites the previous tournament's online copy.
+
+### For visitors
+
+The link opens a view-only page: the schedule by round with colours for *not started*, *next*, *on court* and
+*finished*, the scores, the standings and the heatmaps. It refreshes by itself every 20 seconds while the page
+is open. The home page, https://nkashiri.github.io/mixed-beachvolley-scheduler/, lists all live tournaments.
+
+### Good to know
+
+- Online copies are deleted a week after they are first published. Your own files are never touched.
+- Anyone can publish a tournament, and everything in it (tournament name, player names, scores) is public.
+- The online copies are kept in a free [Supabase](https://supabase.com) database. On the free plan it is paused
+  after a week without activity. While it is paused, publishing and the live page don't work (the rest of the
+  page does); the owner resumes it from the Supabase dashboard before a tournament, which takes a few minutes.
+
+### How it works
+
+- [`supabase/setup.sql`](supabase/setup.sql) creates a table of tournaments, which anyone can read for 7 days,
+  and two database functions, `publish_tournament` and `unpublish_tournament`. Those functions are the only way
+  to write, and they check the tournament's password, which is stored only as a bcrypt hash in a table no visitor
+  can read.
+- The page talks to the database's REST API directly with the project's public key; there is no server of
+  its own.
+- Visitors ask for changes with an "only if newer" query, so polling an unchanged tournament costs almost nothing.
+- Since anyone can publish, the live view never trusts the data it receives: it keeps only names (shown as
+  text), valid player numbers, numeric scores and known statuses, and recomputes the standings and heatmaps itself.
+
+### Running your own copy
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In its dashboard, open **SQL Editor**, paste the contents of `supabase/setup.sql` and run it.
+3. Copy the project URL and its publishable key (the legacy anon key also works) into `SUPABASE_URL` and
+   `SUPABASE_KEY` near the top of the app script in `index.html`. Both are meant to be public.
+4. Host `index.html` anywhere, for example GitHub Pages (Settings → Pages → Deploy from a branch → `main`,
+   `/ (root)`), and set `PUBLIC_PAGE_URL` to its address (used for the link when the page is opened from a file).
 
 ---
 
@@ -349,6 +420,7 @@ Both folder autosave and **Export** write the same JSON. Its main fields:
 | `singleMatches`, `singleExtraMatches` | one-category matches: `{id, a, b, c, d, scoreA, scoreB, status}` (Team 1 = `a, b`) |
 | `status` | `"neutral"`, `"next"`, `"ongoing"` or `"done"` |
 | `numAttempts`, `maxRestarts`, `extraEnabled` | settings |
+| `onlineEnabled`, `onlineSlug` | whether publishing online is on, and the tournament's name in the public link (the password is never saved in the file) |
 
 It also stores the evaluation matrices so a reloaded tournament shows the same heatmaps.
 
@@ -361,9 +433,14 @@ It also stores the evaluation matrices so a reloaded tournament shows the same h
 | Schedule, scores, standings, heatmaps | ✅ | ✅ |
 | Export / Import JSON | ✅ | ✅ |
 | Folder autosave | ✅ (best over `http://localhost` or `https://`) | ❌ (button hidden) |
+| Publish online / live view | ✅ | ✅ |
 
-- **"Select Folder" does nothing** — you opened the file by double-click. Serve it locally
+- **"Select Folder" does nothing** — you opened the file by double-click. Use the online page, serve it locally
   (`python3 -m http.server`) or use Export / Import.
+- **"Couldn't reach the server"** when publishing, or the live page doesn't load — there's no internet, or the
+  free database is paused (see [Good to know](#good-to-know)).
+- **"This tournament name is already online with a different password"** — someone (maybe you, on another
+  device) already published under that name. Use the same password, or change the tournament name.
 - **"No valid schedule found"** — rare with small groups; click Generate again or raise `num_attempts`.
 - **Generation is slow** — lower `num_attempts`. The page stays responsive while it works.
 - **A red quality indicator** — generate again; each run is random, and another run often reaches the target.

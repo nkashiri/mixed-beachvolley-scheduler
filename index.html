@@ -290,6 +290,50 @@
     text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 0;
   }
   .round-title:first-child { margin-top: 8px; }
+
+  /* ── Online publishing and live view ─────────────────────────────── */
+  .online-intro { margin: -6px 0 14px; }
+  .online-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 6px; }
+  .online-row .field input { width: 240px; max-width: 100%; }
+  .online-toggle { margin-bottom: 10px; }
+  #onlineStatus { font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin: 6px 0 10px; min-height: 16px; }
+  .online-link { align-self: center; color: var(--blue); font-family: var(--mono); font-size: 13px; word-break: break-all; }
+  .live-list-item {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 9px 0; border-bottom: 1px solid var(--panel-border);
+  }
+  .live-list-item:last-child { border-bottom: none; }
+  .live-list-item a { color: var(--text); font-weight: 600; text-decoration: none; }
+  .live-list-item a:hover { color: var(--accent); }
+  .live-list-item .when { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+  .viewer-head { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 650; }
+  .live-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex: none;
+    background: var(--red); box-shadow: 0 0 0 4px rgba(239,90,90,0.18);
+  }
+  #viewerStatus { margin-top: 6px; }
+  .viewer-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-dim); margin: 10px 0; }
+  .viewer-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .viewer-legend .dot.neutral { background: var(--neutral); }
+  .viewer-legend .dot.next { background: var(--green); }
+  .viewer-legend .dot.ongoing { background: var(--red); }
+  .viewer-legend .dot.done { background: var(--text-dim); }
+  .viewer-all { color: var(--blue); font-size: 12.5px; text-decoration: none; }
+  body.viewer #configSection, body.viewer #saveSection,
+  body.viewer #onlineSection, body.viewer #liveListSection { display: none !important; }
+  body.viewer .status-switch, body.viewer .priority-value { display: none; }
+  body.viewer .score-input {
+    pointer-events: none; background: transparent; border-color: transparent;
+    -moz-appearance: textfield; appearance: textfield;
+  }
+  body.viewer .score-input::-webkit-inner-spin-button,
+  body.viewer .score-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  body.viewer .section-title .n { display: none; }
+  @media (max-width: 600px) {
+    .match-row { font-size: 14px; gap: 8px; }
+    .match-row .teams b:first-of-type { display: block; }
+    .score-input { width: 42px; height: 32px; font-size: 14px; }
+  }
   .extra-note { color: var(--extra); font-size: 12px; margin-bottom: 8px; }
   .match-row.status-neutral .teams b { color: var(--neutral); }
   .match-row.extra .teams b { color: var(--extra); }
@@ -376,7 +420,19 @@
   <h1 data-i18n="appTitle">Beach Volleyball Scheduler</h1>
   <p class="sub" data-i18n="appSub">Generates a fair 2-vs-2 round-robin schedule, then tracks scores, standings and validation heatmaps for it.</p>
 
-  <div class="section">
+  <div class="section" id="viewerBanner" style="display:none;">
+    <div class="viewer-head"><span class="live-dot"></span><span id="viewerName"></span></div>
+    <div class="hint" id="viewerStatus"></div>
+    <div class="viewer-legend" id="viewerLegend"></div>
+    <a class="viewer-all" href="./" data-i18n="viewerAllLink">← All live tournaments</a>
+  </div>
+
+  <div class="section" id="liveListSection" style="display:none;">
+    <div class="section-title" data-i18n="liveListTitle">🔴 Live tournaments</div>
+    <div id="liveList"></div>
+  </div>
+
+  <div class="section" id="configSection">
     <div class="section-title"><span class="n">1️⃣</span><span data-i18n="sectionConfigTitle">Configuration</span></div>
 
     <div class="field name-field">
@@ -451,7 +507,7 @@
     <div id="status"></div>
   </div>
 
-  <div class="section">
+  <div class="section" id="saveSection">
     <div class="section-title" style="font-size:13.5px;" data-i18n="saveFolderTitle">💾 Save to folder</div>
 
     <div id="fsApiControls">
@@ -472,6 +528,27 @@
           <input type="file" accept="application/json" style="display:none;" onchange="importDataFile(event)">
         </label>
       </div>
+    </div>
+  </div>
+
+  <div class="section" id="onlineSection">
+    <div class="section-title" style="font-size:13.5px;" data-i18n="onlineTitle">🌐 Publish online</div>
+    <p class="hint online-intro" data-i18n="onlineIntro">Visitors can follow the schedule, scores and standings live on a public page.</p>
+    <div class="online-row">
+      <div class="field">
+        <label for="onlinePassword" data-i18n="onlinePasswordLabel">Password (at least 6 characters)</label>
+        <input type="password" id="onlinePassword" autocomplete="new-password">
+      </div>
+      <label class="checkbox-label online-toggle">
+        <input type="checkbox" id="onlineToggle" onchange="onOnlineToggle()">
+        <span data-i18n="onlineToggleLabel">Publish online and keep it updated</span>
+      </label>
+    </div>
+    <div id="onlineStatus"></div>
+    <div class="btn-row" id="onlineLinkRow" style="display:none;">
+      <a id="onlineLink" class="online-link" target="_blank" rel="noopener"></a>
+      <button type="button" class="btn-blue" id="onlineCopyBtn" data-i18n="onlineCopyLink" onclick="copyOnlineLink()">📋 Copy link</button>
+      <button type="button" class="btn-reset" data-i18n="onlineRemove" onclick="unpublishOnline()">Remove online copy</button>
     </div>
   </div>
 
@@ -1234,6 +1311,40 @@ const I18N = {
     extraHintTwo: "The base schedule above is never altered by this — it only adds separate extra matches on top, filling in the one partnership each player is missing, where possible.",
     extraHintOne: "The base schedule above (option A) is never altered by this. Stopping there is option A; also playing the extra matches is option B, where the pairs that never partnered in the base phase play together twice as fixed teams. For some player counts there is no extra phase at all — every pair already partners exactly once in the base schedule.",
     roundTitle: "Round {{n}}",
+    onlineTitle: "🌐 Publish online",
+    onlineIntro: "Visitors can follow the schedule, scores and standings live on a public page. Choose a password: only someone who has it can update the online copy. This device stays the master copy, so keep saving to a folder or exporting JSON. The online copy is deleted a week after it is first published.",
+    onlinePasswordLabel: "Password (at least 6 characters)",
+    onlineToggleLabel: "Publish online and keep it updated",
+    onlineCopyLink: "📋 Copy link",
+    onlineLinkCopied: "✅ Copied",
+    onlineCopyPrompt: "Copy this link:",
+    onlineRemove: "Remove online copy",
+    confirmRemoveOnline: "Remove the online copy? Visitors will no longer see this tournament. Your local data is not affected.",
+    onlineNotConfigured: "Online publishing isn't set up for this copy of the page (see the README).",
+    onlineNeedName: "Give the tournament a name first: it becomes part of the public link.",
+    onlineNeedPassword: "Enter a password of at least 6 characters.",
+    onlineNeedSchedule: "Generate a schedule first.",
+    onlinePublishing: "Publishing…",
+    onlinePublished: "✅ Online, updated at {{time}}",
+    onlinePaused: "⏸️ The online copy is not being updated. Visitors see the last published version.",
+    onlineResumed: "Resuming the online copy…",
+    onlineResumeNeedsPassword: "This tournament was published online. Enter its password and switch publishing on to keep it updated.",
+    onlineOffline: "⚠️ Couldn't reach the server ({{message}}). Retrying in 30 seconds.",
+    onlineWrongPassword: "❌ This tournament name is already online with a different password. Use the same password, or change the tournament name.",
+    onlineError: "❌ Publishing failed: {{message}}",
+    onlineRemoved: "Online copy removed.",
+    liveListTitle: "🔴 Live tournaments",
+    liveListUpdated: "updated {{time}}",
+    viewerAllLink: "← All live tournaments",
+    viewerLoading: "Loading…",
+    viewerUpdated: "Updates by itself · last change at {{time}}",
+    viewerNotFound: "This tournament isn't online (any more). Online copies are deleted a week after they are published.",
+    viewerOffline: "⚠️ Connection lost, retrying… (last change at {{time}})",
+    viewerLoadError: "⚠️ Couldn't load the tournament ({{message}}). Retrying…",
+    legendNeutral: "Not started",
+    legendNext: "Next",
+    legendOngoing: "On court",
+    legendDone: "Finished",
     extraSectionTitle: "➕ Additional Matches (missing partnerships filled in)",
     extraSectionTitleOne: "➕ Extra Matches (option B)",
     extraLeftoverNote: "{{count}} missing partnership(s) could not be turned into an extra match without breaking the no-3 cross-opposition rule, and were left out.",
@@ -1339,6 +1450,40 @@ const I18N = {
     extraHintTwo: "Il calendario base sopra non viene mai modificato da questo — vengono solo aggiunte partite extra separate, per completare il partner mancante di ciascun giocatore, dove possibile.",
     extraHintOne: "Il calendario base sopra (opzione A) non viene mai modificato da questo. Fermarsi lì è l'opzione A; giocare anche le partite extra è l'opzione B, in cui le coppie che non hanno mai fatto squadra nella fase base giocano insieme due volte come squadre fisse. Per alcuni numeri di giocatori non esiste alcuna fase extra — ogni coppia fa già squadra esattamente una volta nel calendario base.",
     roundTitle: "Turno {{n}}",
+    onlineTitle: "🌐 Pubblica online",
+    onlineIntro: "Chiunque può seguire calendario, punteggi e classifiche in diretta su una pagina pubblica. Scegli una password: solo chi la conosce può aggiornare la copia online. Questo dispositivo resta la copia principale, quindi continua a salvare su cartella o a esportare il JSON. La copia online viene eliminata una settimana dopo la prima pubblicazione.",
+    onlinePasswordLabel: "Password (almeno 6 caratteri)",
+    onlineToggleLabel: "Pubblica online e mantieni aggiornato",
+    onlineCopyLink: "📋 Copia link",
+    onlineLinkCopied: "✅ Copiato",
+    onlineCopyPrompt: "Copia questo link:",
+    onlineRemove: "Rimuovi copia online",
+    confirmRemoveOnline: "Rimuovere la copia online? I visitatori non vedranno più questo torneo. I tuoi dati locali non cambiano.",
+    onlineNotConfigured: "La pubblicazione online non è configurata per questa copia della pagina (vedi il README).",
+    onlineNeedName: "Prima dai un nome al torneo: diventa parte del link pubblico.",
+    onlineNeedPassword: "Inserisci una password di almeno 6 caratteri.",
+    onlineNeedSchedule: "Prima genera un calendario.",
+    onlinePublishing: "Pubblicazione…",
+    onlinePublished: "✅ Online, aggiornato alle {{time}}",
+    onlinePaused: "⏸️ La copia online non viene aggiornata. I visitatori vedono l'ultima versione pubblicata.",
+    onlineResumed: "Ripresa della copia online…",
+    onlineResumeNeedsPassword: "Questo torneo è stato pubblicato online. Inserisci la sua password e attiva la pubblicazione per mantenerlo aggiornato.",
+    onlineOffline: "⚠️ Impossibile raggiungere il server ({{message}}). Nuovo tentativo tra 30 secondi.",
+    onlineWrongPassword: "❌ Questo nome di torneo è già online con un'altra password. Usa la stessa password oppure cambia il nome del torneo.",
+    onlineError: "❌ Pubblicazione non riuscita: {{message}}",
+    onlineRemoved: "Copia online rimossa.",
+    liveListTitle: "🔴 Tornei in diretta",
+    liveListUpdated: "aggiornato {{time}}",
+    viewerAllLink: "← Tutti i tornei in diretta",
+    viewerLoading: "Caricamento…",
+    viewerUpdated: "Si aggiorna da solo · ultima modifica alle {{time}}",
+    viewerNotFound: "Questo torneo non è (più) online. Le copie online vengono eliminate una settimana dopo la pubblicazione.",
+    viewerOffline: "⚠️ Connessione persa, nuovo tentativo… (ultima modifica alle {{time}})",
+    viewerLoadError: "⚠️ Impossibile caricare il torneo ({{message}}). Nuovo tentativo…",
+    legendNeutral: "Da giocare",
+    legendNext: "Prossima",
+    legendOngoing: "In campo",
+    legendDone: "Finita",
     extraSectionTitle: "➕ Partite Extra (partner mancanti completati)",
     extraSectionTitleOne: "➕ Partite Extra (opzione B)",
     extraNoneFeasible: "Non è stato possibile aggiungere partite extra senza violare la regola che vieta i 3 nell'opposizione incrociata.",
@@ -1380,6 +1525,9 @@ function setLanguage(lang) {
   applyStaticTranslations();
   applyExtraTexts();
   renderFolderStatus();
+  renderOnlineStatus();
+  renderLiveList();
+  if (viewerMode) { renderViewerLegend(); renderViewerStatus(); }
   if (tournamentMode === 'one') {
     if (singleMatches.length > 0) renderAllSingle();
   } else {
@@ -1472,6 +1620,372 @@ let baseDirHandle = null;
 let tournamentDirHandle = null;
 const supportsFS = 'showDirectoryPicker' in window;
 
+// ── Online viewing (Supabase) ────────────────────────────────────────────
+// The organizer's page publishes a copy of the tournament after every change;
+// visitors open ?t=<slug> and get a read-only view that refreshes by itself.
+// SUPABASE_URL and SUPABASE_KEY are the Supabase project URL and its
+// publishable (or legacy anon) key; both are public by design. Writes only go
+// through publish_tournament / unpublish_tournament (supabase/setup.sql),
+// which check the tournament's password. Leave them empty to turn the online
+// features off.
+
+const SUPABASE_URL = '';
+const SUPABASE_KEY = '';
+const PUBLIC_PAGE_URL = 'https://nkashiri.github.io/mixed-beachvolley-scheduler/';
+const onlineConfigured = !!(SUPABASE_URL && SUPABASE_KEY);
+const viewerSlug = new URLSearchParams(location.search).get('t');
+const viewerMode = !!viewerSlug;
+const PUBLISH_DELAY_MS = 1500;   // batches quick edits (scores are saved on every keystroke)
+const RETRY_DELAY_MS = 30000;
+const VIEWER_POLL_MS = 20000;
+
+let onlineEnabled = false;       // organizer: keep the online copy updated
+let onlineSlug = '';             // this tournament's slug, once published
+let publishTimer = null, publishBusy = false, publishAgain = false;
+let onlineStatusKey = '', onlineStatusVars = {};
+let liveRows = [];
+let viewerSince = '', viewerStatusKey = 'viewerLoading', viewerStatusVars = {};
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function supabaseRequest(path, options = {}) {
+  const headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+  if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = 'Bearer ' + SUPABASE_KEY; // legacy JWT anon key
+  const res = await fetch(SUPABASE_URL.replace(/\/+$/, '') + path, { ...options, headers });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error((body && body.message) || 'HTTP ' + res.status);
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+
+function slugify(name) {
+  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 60).replace(/-+$/, '');
+}
+
+function publicLink(slug) {
+  const base = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_PAGE_URL;
+  return base + '?t=' + encodeURIComponent(slug);
+}
+
+function localeTag() { return currentLang === 'it' ? 'it-IT' : 'en-GB'; }
+function formatTime(ts) {
+  return new Date(ts).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+function formatDateTime(ts) {
+  return new Date(ts).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function rememberPassword(slug, pw) { try { localStorage.setItem('bvs_pw:' + slug, pw); } catch (e) {} }
+function recallPassword(slug) { try { return localStorage.getItem('bvs_pw:' + slug) || ''; } catch (e) { return ''; } }
+function forgetPassword(slug) { try { localStorage.removeItem('bvs_pw:' + slug); } catch (e) {} }
+
+// ── Organizer side: publishing ──
+
+function setOnlineStatus(key, vars) {
+  onlineStatusKey = key;
+  onlineStatusVars = vars || {};
+  renderOnlineStatus();
+}
+
+function renderOnlineStatus() {
+  const el = document.getElementById('onlineStatus');
+  if (el) el.textContent = onlineStatusKey ? t(onlineStatusKey, onlineStatusVars) : '';
+  const row = document.getElementById('onlineLinkRow');
+  if (row) row.style.display = onlineSlug ? 'flex' : 'none';
+  const link = document.getElementById('onlineLink');
+  if (link && onlineSlug) { link.href = publicLink(onlineSlug); link.textContent = publicLink(onlineSlug); }
+}
+
+function stopOnline(statusKey) {
+  clearTimeout(publishTimer);
+  onlineEnabled = false;
+  onlineSlug = '';
+  document.getElementById('onlineToggle').checked = false;
+  setOnlineStatus(statusKey);
+}
+
+function restoreOnlineState(data) {
+  clearTimeout(publishTimer);
+  onlineSlug = data.onlineSlug || '';
+  const pw = onlineSlug ? recallPassword(onlineSlug) : '';
+  document.getElementById('onlinePassword').value = pw;
+  onlineEnabled = !!(data.onlineEnabled && onlineSlug && pw && onlineConfigured);
+  document.getElementById('onlineToggle').checked = onlineEnabled;
+  if (onlineEnabled) { setOnlineStatus('onlineResumed'); schedulePublish(); }
+  else setOnlineStatus(data.onlineEnabled && onlineSlug ? 'onlineResumeNeedsPassword' : '');
+}
+
+function onOnlineToggle() {
+  const box = document.getElementById('onlineToggle');
+  if (!box.checked) {
+    clearTimeout(publishTimer);
+    onlineEnabled = false;
+    setOnlineStatus(onlineSlug ? 'onlinePaused' : '');
+    writeToFolder();
+    return;
+  }
+  let problem = '';
+  if (!onlineConfigured) problem = 'onlineNotConfigured';
+  else if (!document.getElementById('tournamentName').value.trim()) problem = 'onlineNeedName';
+  else if (document.getElementById('onlinePassword').value.length < 6) problem = 'onlineNeedPassword';
+  else if (!(tournamentMode === 'one' ? singleMatches.length : scheduleMatches.length)) problem = 'onlineNeedSchedule';
+  if (problem) { box.checked = false; setOnlineStatus(problem); return; }
+  onlineEnabled = true;
+  publishNow();
+}
+
+function schedulePublish(delay = PUBLISH_DELAY_MS) {
+  if (!onlineEnabled || viewerMode) return;
+  clearTimeout(publishTimer);
+  publishTimer = setTimeout(publishNow, delay);
+}
+
+async function publishNow() {
+  if (!onlineEnabled) return;
+  if (publishBusy) { publishAgain = true; return; }
+  publishBusy = true;
+  const name = getTournamentName().slice(0, 120);
+  let slug = onlineSlug || slugify(name);
+  if (slug.length < 2) slug = 't-' + Math.random().toString(36).slice(2, 8);
+  const password = document.getElementById('onlinePassword').value;
+  const data = collectData();
+  // Visitors recompute these, so they are not sent.
+  for (const k of ['numAttempts', 'maxRestarts', 'evalTables', 'extraCombinedEval',
+                   'singleEvalTables', 'singleExtraCombinedEval', 'extraChangedCells']) delete data[k];
+  setOnlineStatus('onlinePublishing');
+  try {
+    await supabaseRequest('/rest/v1/rpc/publish_tournament', {
+      method: 'POST',
+      body: JSON.stringify({ p_slug: slug, p_name: name, p_password: password, p_data: data }),
+    });
+    const firstPublish = onlineSlug !== slug;
+    onlineSlug = slug;
+    rememberPassword(slug, password);
+    setOnlineStatus('onlinePublished', { time: formatTime(Date.now()) });
+    if (firstPublish) writeToFolder(); // keep the slug with the saved tournament
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500) {
+      clearTimeout(publishTimer);
+      onlineEnabled = false;
+      document.getElementById('onlineToggle').checked = false;
+      setOnlineStatus(e.status === 403 ? 'onlineWrongPassword' : 'onlineError', { message: e.message });
+    } else {
+      setOnlineStatus('onlineOffline', { message: e.message });
+      schedulePublish(RETRY_DELAY_MS);
+    }
+  } finally {
+    publishBusy = false;
+    if (publishAgain) { publishAgain = false; schedulePublish(); }
+  }
+}
+
+async function copyOnlineLink() {
+  const link = publicLink(onlineSlug);
+  const btn = document.getElementById('onlineCopyBtn');
+  try {
+    await navigator.clipboard.writeText(link);
+    btn.textContent = t('onlineLinkCopied');
+    setTimeout(() => { btn.textContent = t('onlineCopyLink'); }, 2000);
+  } catch (e) {
+    window.prompt(t('onlineCopyPrompt'), link);
+  }
+}
+
+async function unpublishOnline() {
+  if (!onlineSlug || !onlineConfigured || !confirm(t('confirmRemoveOnline'))) return;
+  const slug = onlineSlug;
+  try {
+    await supabaseRequest('/rest/v1/rpc/unpublish_tournament', {
+      method: 'POST',
+      body: JSON.stringify({ p_slug: slug, p_password: document.getElementById('onlinePassword').value }),
+    });
+    forgetPassword(slug);
+    stopOnline('onlineRemoved');
+    writeToFolder();
+  } catch (e) {
+    setOnlineStatus(e.status === 403 ? 'onlineWrongPassword' : 'onlineError', { message: e.message });
+  }
+}
+
+// ── Home page: list of live tournaments ──
+
+async function loadLiveList() {
+  if (!onlineConfigured || viewerMode) return;
+  try {
+    liveRows = await supabaseRequest('/rest/v1/tournaments?select=slug,name,updated_at&order=updated_at.desc&limit=50');
+  } catch (e) {
+    liveRows = [];
+    console.warn('Live tournaments unavailable', e);
+  }
+  renderLiveList();
+}
+
+function renderLiveList() {
+  const section = document.getElementById('liveListSection');
+  const box = document.getElementById('liveList');
+  if (!section || !box) return;
+  box.innerHTML = '';
+  liveRows.forEach(r => {
+    const item = document.createElement('div');
+    item.className = 'live-list-item';
+    const a = document.createElement('a');
+    a.href = '?t=' + encodeURIComponent(r.slug);
+    a.textContent = r.name;
+    const when = document.createElement('span');
+    when.className = 'when';
+    when.textContent = t('liveListUpdated', { time: formatDateTime(r.updated_at) });
+    item.appendChild(a);
+    item.appendChild(when);
+    box.appendChild(item);
+  });
+  section.style.display = liveRows.length ? 'block' : 'none';
+}
+
+// ── Visitor side: read-only live view ──
+
+function setViewerStatus(key, vars) {
+  viewerStatusKey = key;
+  viewerStatusVars = vars || {};
+  renderViewerStatus();
+}
+
+function renderViewerStatus() {
+  const el = document.getElementById('viewerStatus');
+  if (el) el.textContent = t(viewerStatusKey, viewerStatusVars);
+}
+
+function renderViewerLegend() {
+  const box = document.getElementById('viewerLegend');
+  box.innerHTML = '';
+  [['neutral', 'legendNeutral'], ['next', 'legendNext'], ['ongoing', 'legendOngoing'], ['done', 'legendDone']].forEach(([cls, key]) => {
+    const item = document.createElement('span');
+    const dot = document.createElement('span');
+    dot.className = 'dot ' + cls;
+    item.appendChild(dot);
+    item.appendChild(document.createTextNode(t(key)));
+    box.appendChild(item);
+  });
+}
+
+async function initViewer() {
+  document.body.classList.add('viewer');
+  document.getElementById('viewerBanner').style.display = 'block';
+  document.querySelector('.viewer-all').href = location.pathname;
+  renderViewerLegend();
+  if (!onlineConfigured) { setViewerStatus('onlineNotConfigured'); return; }
+  setViewerStatus('viewerLoading');
+  await refreshViewer();
+  setInterval(() => { if (document.visibilityState !== 'hidden') refreshViewer(); }, VIEWER_POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshViewer(); });
+}
+
+async function refreshViewer() {
+  try {
+    let path = '/rest/v1/tournaments?select=name,data,updated_at&slug=eq.' + encodeURIComponent(viewerSlug);
+    if (viewerSince) path += '&updated_at=gt.' + encodeURIComponent(viewerSince);
+    const rows = await supabaseRequest(path);
+    if (rows.length) {
+      const row = rows[0];
+      viewerSince = row.updated_at;
+      const name = String(row.name || '');
+      document.getElementById('viewerName').textContent = name;
+      document.title = name + ' · ' + t('appTitle');
+      applyLoadedData(sanitizeSnapshot(row.data));
+      setViewerStatus('viewerUpdated', { time: formatTime(viewerSince) });
+    } else if (!viewerSince) {
+      setViewerStatus('viewerNotFound');
+    } else if (viewerStatusKey !== 'viewerUpdated') {
+      setViewerStatus('viewerUpdated', { time: formatTime(viewerSince) });
+    }
+  } catch (e) {
+    if (viewerSince) setViewerStatus('viewerOffline', { time: formatTime(viewerSince) });
+    else setViewerStatus('viewerLoadError', { message: e.message });
+  }
+}
+
+// Snapshots can be published by anyone, so the live view keeps only checked
+// values (names as text, indexes in range, numeric scores, known statuses),
+// renumbers the matches and recomputes the evaluation tables itself.
+function sanitizeSnapshot(raw) {
+  const d = raw && typeof raw === 'object' ? raw : {};
+  const list = v => (Array.isArray(v) ? v.slice(0, 2000) : []);
+  const names = v => list(v).slice(0, 64).map(x => String(x).slice(0, 60));
+  const idx = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : null);
+  const score = v => (Number.isInteger(v) && v >= 0 && v < 1000 ? v : '');
+  const status = v => (['neutral', 'next', 'ongoing', 'done'].includes(v) ? v : 'neutral');
+  const out = {
+    tournamentMode: d.tournamentMode === 'one' ? 'one' : 'two',
+    tournamentName: String(d.tournamentName || '').slice(0, 120),
+    extraEnabled: d.extraEnabled === true,
+  };
+  let id = 1;
+
+  if (out.tournamentMode === 'two') {
+    const A = names(d.menListGlobal), B = names(d.womenListGlobal), N = Math.min(A.length, B.length);
+    const match = (m, extra) => {
+      if (!m || typeof m !== 'object') return null;
+      const m1 = idx(m.m1, N), f1 = idx(m.f1, N), m2 = idx(m.m2, N), f2 = idx(m.f2, N);
+      if ([m1, f1, m2, f2].includes(null)) return null;
+      const r = { id: id++, m1, f1, m2, f2, scoreA: score(m.scoreA), scoreB: score(m.scoreB), status: status(m.status) };
+      if (extra) { r.isExtra = true; r.isRepeat = m.isRepeat === true; }
+      else r.round = Number.isInteger(m.round) && m.round > 0 && m.round < 1000 ? m.round : null;
+      return r;
+    };
+    const base = list(d.scheduleMatches).map(m => match(m, false)).filter(Boolean);
+    const extra = list(d.extraMatches).map(m => match(m, true)).filter(Boolean);
+    const tuple = m => [m.m1, m.f1, m.m2, m.f2];
+    const changed = { mmOpp: [], ffOpp: [], mfOpp: [], mfPart: [] };
+    extra.forEach(({ m1, f1, m2, f2 }) => {
+      changed.mmOpp.push(`${m1},${m2}`, `${m2},${m1}`);
+      changed.ffOpp.push(`${f1},${f2}`, `${f2},${f1}`);
+      changed.mfOpp.push(`${m1},${f2}`, `${m2},${f1}`);
+      changed.mfPart.push(`${m1},${f1}`, `${m2},${f2}`);
+    });
+    Object.assign(out, {
+      menListGlobal: A.slice(0, N), womenListGlobal: B.slice(0, N),
+      scheduleMatches: base, extraMatches: extra,
+      evalTables: N ? createEvaluationTables(N, base.map(tuple)) : null,
+      extraCombinedEval: N && extra.length ? createEvaluationTables(N, base.concat(extra).map(tuple)) : null,
+      extraChangedCells: changed,
+      extraPlayerList: extra.flatMap(m => [A[m.m1], B[m.f1], A[m.m2], B[m.f2]]),
+      extraLeftoverPartnerships: list(d.extraLeftoverPartnerships).map(() => ({})),
+      extraMatchesPerPlayer: [1, 2].includes(d.extraMatchesPerPlayer) ? d.extraMatchesPerPlayer : 0,
+      totalTargetRounds: Math.max(0, N - 1),
+      roundsCount: base.reduce((mx, m) => Math.max(mx, m.round || 0), 0),
+    });
+  } else {
+    const P = names(d.playersListGlobal), N = P.length;
+    const match = (m, extra) => {
+      if (!m || typeof m !== 'object') return null;
+      const a = idx(m.a, N), b = idx(m.b, N), c = idx(m.c, N), dd = idx(m.d, N);
+      if ([a, b, c, dd].includes(null)) return null;
+      const r = { id: id++, a, b, c, d: dd, scoreA: score(m.scoreA), scoreB: score(m.scoreB), status: status(m.status) };
+      if (extra) r.isExtra = true;
+      return r;
+    };
+    const base = list(d.singleMatches).map(m => match(m, false)).filter(Boolean);
+    const extra = list(d.singleExtraMatches).map(m => match(m, true)).filter(Boolean);
+    const pairs = m => [[m.a, m.b], [m.c, m.d]];
+    Object.assign(out, {
+      playersListGlobal: P, singleMatches: base, singleExtraMatches: extra,
+      singleEvalTables: N ? createEvaluationTablesSingle(N, base.map(pairs)) : null,
+      singleExtraCombinedEval: N && extra.length ? createEvaluationTablesSingle(N, base.concat(extra).map(pairs)) : null,
+      singleExceptions: list(d.singleExceptions)
+        .map(p => (Array.isArray(p) ? [idx(p[0], N), idx(p[1], N)] : [null, null]))
+        .filter(([i, j]) => i !== null && j !== null),
+      singleTargetBase: N ? Math.round((4 * base.length) / N) : 0,
+      singleTargetFull: N ? Math.round((4 * (base.length + extra.length)) / N) : 0,
+    });
+  }
+  return out;
+}
+
 // ── Folder handle persistence (IndexedDB) ───────────────────────────────
 
 function idbOpen() {
@@ -1523,6 +2037,9 @@ window.onload = async function () {
   document.getElementById('players').value = Array.from({ length: 7 }, (_, i) => `P${i + 1}`).join('\n');
   applyStaticTranslations();
   applyModeVisibility();
+
+  if (viewerMode) { initViewer(); return; }
+  loadLiveList();
 
   if (!supportsFS) {
     document.getElementById('fsApiControls').style.display = 'none';
@@ -1626,10 +2143,17 @@ function collectData() {
     maxRestarts: parseInt(document.getElementById('maxRestartsInput').value, 10),
     extraEnabled, extraMatches, extraLeftoverPartnerships, extraMatchesPerPlayer,
     extraChangedCells, extraCombinedEval, extraPlayerList: Array.from(extraPlayerSet),
+    onlineEnabled, onlineSlug,
   };
 }
 
 async function saveDataToStorage() {
+  if (viewerMode) return;
+  schedulePublish();
+  await writeToFolder();
+}
+
+async function writeToFolder() {
   if (!supportsFS || !baseDirHandle) {
     if (!baseDirHandle) setFolderStatusKey('noFolderLinkedWarning');
     return;
@@ -1719,6 +2243,7 @@ function applyLoadedData(data) {
   extraPlayerSet = new Set(data.extraPlayerList || []);
   extraMatchesPerPlayer = data.extraMatchesPerPlayer || 0;
   document.getElementById('extraToggle').checked = extraEnabled;
+  if (!viewerMode) restoreOnlineState(data);
 
   applyModeVisibility();
 
@@ -1748,6 +2273,8 @@ function resetTournament() {
 // ── Schedule generation (wraps the unmodified algorithm above) ─────────
 
 async function generateTournament() {
+  // A different tournament name means a different tournament: don't overwrite the old online copy.
+  if (onlineSlug && slugify(getTournamentName()) !== onlineSlug) stopOnline('');
   if (tournamentMode === 'one') {
     await generateTournamentOne();
   } else {
@@ -2107,6 +2634,7 @@ function computeAdditionalMatches() {
 }
 
 function onExtraToggle() {
+  if (viewerMode) return;
   extraEnabled = document.getElementById('extraToggle').checked;
   if (tournamentMode === 'one') {
     if (singleMatches.length > 0) {
@@ -2180,7 +2708,7 @@ function matchPlayerNames(m, isSingle) {
 
 function teamsHTML(m, isSingle, extraBadge) {
   const [n1, n2, n3, n4] = matchPlayerNames(m, isSingle);
-  const pname = (slot, name) => `<span class="pname" id="pname_${m.id}_${slot}">${name}</span>`;
+  const pname = (slot, name) => `<span class="pname" id="pname_${m.id}_${slot}">${escapeHtml(name)}</span>`;
   return `<span class="teams">` +
     `<b>${pname(1, n1)} + ${pname(2, n2)}</b> <span class="vs">vs</span> <b>${pname(3, n3)} + ${pname(4, n4)}</b>` +
     (extraBadge ? `<span class="extra-badge">${t('extraBadgeLabel')}</span>` : '') +
@@ -2321,6 +2849,7 @@ function findMatchById(id, isSingle) {
 }
 
 function setMatchStatus(id, status, isSingle) {
+  if (viewerMode) return;
   const m = findMatchById(id, isSingle);
   if (!m) return;
   m.status = status;
@@ -2409,6 +2938,7 @@ function renderRounds() {
 }
 
 function saveScore(id) {
+  if (viewerMode) return;
   const m = scheduleMatches.find(x => x.id === id) || extraMatches.find(x => x.id === id);
   if (!m) return;
   const valA = document.getElementById(`scoreA_${id}`).value;
@@ -2511,6 +3041,7 @@ function renderRoundsSingle() {
 }
 
 function saveScoreSingle(id) {
+  if (viewerMode) return;
   const m = singleMatches.find(x => x.id === id) || singleExtraMatches.find(x => x.id === id);
   if (!m) return;
   const valA = document.getElementById(`scoreA_${id}`).value;
@@ -2570,7 +3101,7 @@ function renderStandingsTableSingle(list, bodyId) {
     const row = document.createElement('tr');
     row.innerHTML = `
       <td><b>${idx + 1}</b></td>
-      <td>${p.name}</td>
+      <td>${escapeHtml(p.name)}</td>
       <td>${p.played}${p.next ? ` <span class="next-badge">+${p.next}</span>` : ''} / ${target}</td>
       <td>${p.wins}</td>
       <td>${p.pf}</td>
@@ -2647,7 +3178,7 @@ function renderStandingsTable(list, bodyId) {
     if (hasExtra) row.className = 'standings-extra';
     row.innerHTML = `
       <td><b>${idx + 1}</b></td>
-      <td>${p.name}</td>
+      <td>${escapeHtml(p.name)}</td>
       <td>${p.played}${p.next ? ` <span class="next-badge">+${p.next}</span>` : ''} / ${target}</td>
       <td>${p.wins}</td>
       <td>${p.pf}</td>
