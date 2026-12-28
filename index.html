@@ -1625,12 +1625,12 @@ const supportsFS = 'showDirectoryPicker' in window;
 // visitors open ?t=<slug> and get a read-only view that refreshes by itself.
 // SUPABASE_URL and SUPABASE_KEY are the Supabase project URL and its
 // publishable (or legacy anon) key; both are public by design. Writes only go
-// through publish_tournament / unpublish_tournament (supabase/setup.sql),
+// through publish_tournament / unpublish_tournament (supabase/migrations/),
 // which check the tournament's password. Leave them empty to turn the online
 // features off.
 
-const SUPABASE_URL = '';
-const SUPABASE_KEY = '';
+const SUPABASE_URL = 'https://ablxdwpplmrtgbajjulb.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_RiUyUZOIJhLir3aPQoF8hQ_pzhhEZ-n';
 const PUBLIC_PAGE_URL = 'https://nkashiri.github.io/mixed-beachvolley-scheduler/';
 const onlineConfigured = !!(SUPABASE_URL && SUPABASE_KEY);
 const viewerSlug = new URLSearchParams(location.search).get('t');

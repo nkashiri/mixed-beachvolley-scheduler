@@ -192,7 +192,7 @@ is open. The home page, https://nkashiri.github.io/mixed-beachvolley-scheduler/,
 
 ### How it works
 
-- [`supabase/setup.sql`](supabase/setup.sql) creates a table of tournaments, which anyone can read for 7 days,
+- The migration in [`supabase/migrations/`](supabase/migrations/) creates a table of tournaments, which anyone can read for 7 days,
   and two database functions, `publish_tournament` and `unpublish_tournament`. Those functions are the only way
   to write, and they check the tournament's password, which is stored only as a bcrypt hash in a table no visitor
   can read.
@@ -205,7 +205,9 @@ is open. The home page, https://nkashiri.github.io/mixed-beachvolley-scheduler/,
 ### Running your own copy
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In its dashboard, open **SQL Editor**, paste the contents of `supabase/setup.sql` and run it.
+2. Create the database part: either link the repo with the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+   (`supabase login`, `supabase link --project-ref <your-ref>`, `supabase db push`), or open **SQL Editor** in the
+   dashboard, paste the migration file from `supabase/migrations/` and run it.
 3. Copy the project URL and its publishable key (the legacy anon key also works) into `SUPABASE_URL` and
    `SUPABASE_KEY` near the top of the app script in `index.html`. Both are meant to be public.
 4. Host `index.html` anywhere, for example GitHub Pages (Settings → Pages → Deploy from a branch → `main`,

@@ -1,8 +1,8 @@
 -- Beach Volleyball Scheduler: database for online viewing (Supabase / PostgreSQL).
 --
--- Run once in your Supabase project: Dashboard → SQL Editor → New query →
--- paste this file → Run. Running it again is safe: it only creates what is
--- missing and replaces the functions.
+-- Applied with `supabase db push`. To set up your own project without the CLI,
+-- paste this file into the Supabase SQL Editor and run it; running it again is
+-- safe, because it only creates what is missing and replaces the functions.
 --
 -- Visitors can only read tournaments published in the last 7 days. All
 -- writes go through publish_tournament / unpublish_tournament, which check
