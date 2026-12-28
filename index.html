@@ -1,0 +1,2672 @@
+<!DOCTYPE html>
+<!-- Author: nkashiri -->
+<html lang="en" id="htmlRoot">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beach Volleyball Scheduler</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1c2029;
+    --panel-border: #262b36;
+    --text: #e7e9ee;
+    --text-dim: #9aa1ae;
+    --accent: #ff8a3d;
+    --accent-dim: #ff8a3d33;
+    --blue: #4f8ff7;
+    --purple: #a78bfa;
+    --red: #ef5a5a;
+    --green: #6adf8c;
+    --extra: #7dd3fc;
+    --neutral: #f2d968;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    padding: 32px 20px 80px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 {
+    font-size: 22px;
+    font-weight: 650;
+    margin: 0 0 4px;
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    color: var(--text-dim);
+    font-size: 13.5px;
+    margin: 0 0 24px;
+  }
+
+  .section {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .section-title {
+    font-size: 14.5px;
+    font-weight: 650;
+    margin: 0 0 16px;
+  }
+  .section-title .n { color: var(--accent); margin-right: 6px; }
+
+  .field label {
+    display: block;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .field input, .field textarea {
+    background: #0f1115;
+    border: 1px solid #33394a;
+    border-radius: 7px;
+    color: var(--text);
+    font-size: 14px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+
+  .name-field { margin-bottom: 16px; }
+  .name-field input { width: 100%; box-sizing: border-box; }
+
+  .inputs-grid { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .inputs-grid .field { flex: 1; min-width: 220px; }
+  .inputs-grid textarea {
+    width: 100%; height: 150px; resize: vertical;
+    box-sizing: border-box; line-height: 1.5;
+  }
+
+  .config-toggle { margin-bottom: 14px; }
+  .checkbox-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; color: var(--text-dim); cursor: pointer;
+    text-transform: none; letter-spacing: normal;
+  }
+  .checkbox-label input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+  .tuning-row { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; flex-wrap: wrap; }
+  .field.tuning label { font-size: 10px; }
+  .field.tuning input { width: 90px; font-size: 12px; padding: 6px 8px; }
+
+  button, .btn {
+    background: var(--accent);
+    color: #1a0f04;
+    border: none;
+    font-weight: 650;
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-block;
+    text-align: center;
+    box-sizing: border-box;
+    font-family: inherit;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:hover:not(:disabled), .btn:hover { filter: brightness(1.08); }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn-reset { background: var(--red); color: #2a0a0a; }
+  .btn-blue { background: var(--blue); color: #071228; }
+  .btn-purple { background: var(--purple); color: #1a0f2a; }
+  .btn-block { width: 100%; text-align: center; display: inline-block; }
+
+  .hint { color: var(--text-dim); font-size: 12px; margin-top: 6px; }
+  .fallback-note { color: var(--text-dim); font-size: 12.5px; margin: 14px 0 10px; padding-top: 12px; border-top: 1px dashed var(--panel-border); }
+
+  #folderStatus { font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin: 10px 0; }
+  select#existingTournaments {
+    width: 100%; padding: 8px; font-size: 13.5px; background: #0f1115;
+    color: var(--text); border: 1px solid #33394a; border-radius: 7px; font-family: var(--mono);
+  }
+
+  #status {
+    margin-top: 4px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    min-height: 18px;
+  }
+
+  #results { display: none; margin-top: 24px; }
+
+  .summary-badge {
+    background: #16233a;
+    color: #9cc3ff;
+    border: 1px solid #24406b;
+    padding: 14px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 4px;
+  }
+  .summary-badge b { color: #cfe2ff; }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 16px 0 4px;
+  }
+  .stat {
+    background: var(--panel-2);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .v { font-size: 20px; font-weight: 650; }
+  .stat .k { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 2px; }
+  .stat.warn .v { color: #ff5f5f; }
+  .stat.ok .v { color: var(--green); }
+
+  h2 {
+    font-size: 15px;
+    font-weight: 650;
+    margin: 0 0 14px;
+  }
+  .sub-title { font-size: 13px; font-weight: 650; color: var(--text-dim); margin: 18px 0 8px; }
+
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    margin-bottom: 10px;
+  }
+  @media (max-width: 720px) {
+    .heatmap-grid { grid-template-columns: 1fr; }
+    .inputs-grid { flex-direction: column; }
+  }
+  .heatmap-panel {
+    background: var(--panel-2);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 14px;
+    overflow: auto;
+  }
+  .heatmap-panel h3 {
+    font-size: 12.5px;
+    margin: 0 0 10px;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  table.heat { border-collapse: collapse; font-family: var(--mono); font-size: 10.5px; }
+  table.heat th, table.heat td {
+    min-width: 26px; height: 22px;
+    text-align: center;
+    padding: 0 2px;
+  }
+  table.heat th {
+    color: var(--text-dim);
+    font-weight: 500;
+    position: sticky;
+    background: var(--panel-2);
+  }
+  table.heat th.col { top: 0; }
+  table.heat th.row { left: 0; text-align: right; padding-right: 6px; }
+  table.heat td { color: #1a0f04; font-weight: 600; }
+
+  table.standings { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 13px; }
+  table.standings th, table.standings td {
+    border-bottom: 1px solid var(--panel-border);
+    padding: 8px 10px;
+    text-align: center;
+  }
+  table.standings th {
+    background: var(--panel-2);
+    color: var(--text-dim);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 600;
+  }
+  table.standings td:nth-child(2) { text-align: left; font-weight: 600; }
+  table.standings tr:nth-child(even) { background: #14171f; }
+
+  .rounds {
+    margin-top: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 6px 16px;
+  }
+  .match-row {
+    font-family: var(--mono);
+    font-size: 16px;
+    padding: 12px 0;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .match-row:last-child { border-bottom: none; }
+  .match-row .id { color: var(--text-dim); width: 34px; flex: none; }
+  .match-row .teams { flex: 1; }
+  .match-row .vs { color: var(--text-dim); padding: 0 6px; }
+  .score-inputs { display: flex; align-items: center; gap: 6px; flex: none; }
+  .score-input {
+    width: 50px; height: 34px; font-size: 15px; text-align: center;
+    border: 1px solid #33394a; border-radius: 6px; background: #0f1115;
+    color: var(--text); font-weight: 650; font-family: var(--mono);
+  }
+  .score-input:focus { outline: none; border-color: var(--accent); }
+
+  .lang-switch { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 14px; }
+  .lang-btn {
+    background: var(--panel); color: var(--text-dim);
+    border: 1px solid var(--panel-border); border-radius: 7px;
+    font-size: 12.5px; font-weight: 600; padding: 6px 12px;
+    cursor: pointer; font-family: inherit;
+  }
+  .lang-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--accent); }
+  .lang-btn:hover { filter: brightness(1.1); }
+
+  .mode-toggle { display: flex; gap: 18px; margin-bottom: 16px; flex-wrap: wrap; }
+  .radio-label {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 13px; color: var(--text); cursor: pointer;
+  }
+  .radio-label input[type="radio"] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+
+  .extra-toggle { margin-bottom: 18px; }
+  .extra-checkbox-label { color: var(--extra); }
+  .extra-checkbox-label input[type="checkbox"] { accent-color: var(--extra); }
+  .extra-hint { margin-top: 4px; margin-left: 22px; }
+
+  .extra-section-title { color: var(--extra); font-size: 12.5px; font-weight: 650; margin: 18px 0 8px; }
+  .extra-note { color: var(--extra); font-size: 12px; margin-bottom: 8px; }
+  .match-row.status-neutral .teams b { color: var(--neutral); }
+  .match-row.extra .teams b { color: var(--extra); }
+  .extra-badge {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #07304a;
+    background: var(--extra);
+    padding: 2px 6px;
+    border-radius: 5px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  td.cell-changed { box-shadow: inset 0 0 0 2px var(--extra); }
+
+  tr.standings-extra { box-shadow: inset 3px 0 0 var(--extra); }
+
+  .stat.extra-changed { border-color: var(--extra); box-shadow: inset 0 0 0 1px var(--extra); }
+  .stat.extra-changed .v { color: var(--extra); }
+
+  /* ── Match status (done / ongoing / next) ─────────────────────────── */
+  .match-row {
+    border-left: 3px solid transparent;
+    padding-left: 10px;
+    margin-left: -13px;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .match-row.status-neutral {
+    background: rgba(242,217,104,0.07);
+    border-left-color: var(--neutral);
+  }
+  .match-row.status-done {
+    background: rgba(154,161,174,0.10);
+    border-left-color: var(--text-dim);
+    opacity: 0.62;
+  }
+  .match-row.status-ongoing {
+    background: rgba(239,90,90,0.13);
+    border-left-color: var(--red);
+  }
+  .match-row.status-next {
+    background: rgba(106,223,140,0.07);
+    border-left-color: var(--green);
+  }
+  .match-row.status-done .teams b { color: var(--text-dim); }
+  .match-row.status-ongoing .teams b { color: var(--red); }
+  .match-row.status-next .teams b { color: var(--green); }
+  .status-switch { display: flex; gap: 5px; flex: none; margin-left: 4px; }
+  .status-dot {
+    width: 15px; height: 15px; border-radius: 50%;
+    border: 2px solid transparent;
+    padding: 0; cursor: pointer; opacity: 0.32;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .status-dot.neutral { background: var(--neutral); }
+  .status-dot.done { background: var(--text-dim); }
+  .status-dot.ongoing { background: var(--red); }
+  .status-dot.next { background: var(--green); }
+  .status-dot:hover { opacity: 0.75; }
+  .status-dot.active { opacity: 1; border-color: #ffffff; transform: scale(1.15); }
+
+  .next-badge { color: var(--green); font-weight: 700; font-size: 12px; margin-left: 2px; }
+
+  .priority-value {
+    flex: none;
+    min-width: 20px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .priority-hint { color: var(--text-dim); font-size: 12px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="lang-switch">
+    <button type="button" class="lang-btn active" id="langEnBtn" onclick="setLanguage('en')">🇬🇧 English</button>
+    <button type="button" class="lang-btn" id="langItBtn" onclick="setLanguage('it')">🇮🇹 Italiano</button>
+  </div>
+  <h1 data-i18n="appTitle">Beach Volleyball Scheduler</h1>
+  <p class="sub" data-i18n="appSub">Generates a fair 2-vs-2 round-robin schedule, then tracks scores, standings and validation heatmaps for it.</p>
+
+  <div class="section">
+    <div class="section-title"><span class="n">1️⃣</span><span data-i18n="sectionConfigTitle">Configuration</span></div>
+
+    <div class="field name-field">
+      <label for="tournamentName" data-i18n="tournamentNameLabel">Tournament name (used as the save-folder name)</label>
+      <input type="text" id="tournamentName" data-i18n-placeholder="tournamentNamePlaceholder" placeholder="e.g. Summer_Tournament_2026">
+    </div>
+
+    <div class="field" style="margin-bottom: 6px;">
+      <label data-i18n="modeLabel">Tournament type</label>
+      <div class="mode-toggle">
+        <label class="radio-label">
+          <input type="radio" name="tournamentMode" id="modeTwo" value="two" checked onchange="onModeChange()">
+          <span data-i18n="modeTwoLabel">Two categories (mixed pairs)</span>
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="tournamentMode" id="modeOne" value="one" onchange="onModeChange()">
+          <span data-i18n="modeOneLabel">One category (open pairs)</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="inputs-grid" id="inputsTwoCategory">
+      <div class="field">
+        <label for="men" data-i18n="categoryALabel">Category A (one per line)</label>
+        <textarea id="men"></textarea>
+      </div>
+      <div class="field">
+        <label for="women" data-i18n="categoryBLabel">Category B (one per line)</label>
+        <textarea id="women"></textarea>
+      </div>
+    </div>
+
+    <div class="inputs-grid" id="inputsOneCategory" style="display:none;">
+      <div class="field">
+        <label for="players" data-i18n="playersLabel">Players (one per line)</label>
+        <textarea id="players"></textarea>
+      </div>
+    </div>
+
+    <div class="config-toggle">
+      <label class="checkbox-label">
+        <input type="checkbox" id="configToggle" onchange="toggleConfigParams()">
+        <span data-i18n="showConfigLabel">Show config parameters</span>
+      </label>
+    </div>
+    <div class="tuning-row" id="tuningRow" style="display:none; flex-wrap:wrap;">
+      <div class="field tuning">
+        <label for="numAttemptsInput">num_attempts</label>
+        <input id="numAttemptsInput" type="number" min="1" value="1000">
+      </div>
+      <div class="field tuning" id="maxRestartsField">
+        <label for="maxRestartsInput">max_restarts</label>
+        <input id="maxRestartsInput" type="number" min="1" value="500">
+      </div>
+      <div class="hint" id="maxRestartsHintOne" style="display:none; width:100%; margin-top:-6px;" data-i18n="maxRestartsHintOne">num_attempts is the only tuning knob for one-category mode — there's no separate round-scheduling pass, so max_restarts doesn't apply here.</div>
+    </div>
+
+    <div class="config-toggle extra-toggle">
+      <label class="checkbox-label extra-checkbox-label">
+        <input type="checkbox" id="extraToggle" onchange="onExtraToggle()">
+        <span id="extraCheckboxLabelText">➕ Add missing partnerships as extra matches (shown in light blue)</span>
+      </label>
+      <div class="hint extra-hint" id="extraHintText">The base schedule above is never altered by this — it only adds separate extra matches on top, filling in the one partnership each player is missing, where possible.</div>
+    </div>
+
+    <div class="btn-row">
+      <button id="runBtn" data-i18n="generateBtnLabel" onclick="generateTournament()">🟢 Generate Optimized Schedule</button>
+      <button class="btn-reset" data-i18n="resetBtnLabel" onclick="resetTournament()">🗑️ Reset / New Tournament</button>
+    </div>
+    <div class="hint" id="hintTwoCategory" data-i18n="hintText">Category A and B must have the same number of names (no need for an even count). Above ~14 per category, generation can take a while in-browser.</div>
+    <div class="hint" id="hintOneCategory" data-i18n="hintTextOne" style="display:none;">Enter at least 5 names. Depending on the number of players, a small number of pairs may never partner in the base schedule — see the extra-matches option below.</div>
+    <div id="status"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title" style="font-size:13.5px;" data-i18n="saveFolderTitle">💾 Save to folder</div>
+
+    <div id="fsApiControls">
+      <button class="btn-blue btn-block" data-i18n="pickFolderBtnLabel" onclick="pickBaseFolder()">📁 Select Folder (choose where to keep this tournament's data)</button>
+      <div id="folderStatus" data-i18n="noFolder">No folder selected.</div>
+      <div class="field" id="existingTournamentsWrap" style="display:none; margin-bottom:4px;">
+        <label for="existingTournaments" data-i18n="existingTournamentsLabel">Tournaments found in this folder</label>
+        <select id="existingTournaments" onchange="loadSelectedTournament()"></select>
+      </div>
+    </div>
+
+    <div id="fallbackControls">
+      <p class="fallback-note" data-i18n="fallbackNote">💡 Alternative method (always works, even opening this file by double-click): save/load a JSON file manually.</p>
+      <div class="btn-row">
+        <button class="btn-blue" data-i18n="exportBtnLabel" onclick="exportDataFile()">⬇️ Export Data (JSON)</button>
+        <label class="btn btn-purple">
+          <span data-i18n="importBtnLabel">⬆️ Import Data (JSON)</span>
+          <input type="file" accept="application/json" style="display:none;" onchange="importDataFile(event)">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div id="results">
+    <div class="section" id="matchesSection">
+      <div class="section-title"><span class="n">2️⃣</span><span data-i18n="scheduleResultsTitle">Schedule &amp; Results</span></div>
+      <div id="summaryBadge" class="summary-badge"></div>
+      <div class="summary" id="summary"></div>
+      <div class="rounds" id="rounds" style="margin-top:18px;"></div>
+    </div>
+
+    <div class="section" id="standingsSection">
+      <div class="section-title" data-i18n="standingsTitle">🏆 Individual Standings</div>
+
+      <div id="standingsTwoCategory">
+        <div class="sub-title" data-i18n="categoryAStandingsTitle">🅰️ Category A Standings</div>
+        <table class="standings">
+          <thead>
+            <tr>
+              <th data-i18n="thPos">Pos</th>
+              <th data-i18n="thName">Name</th>
+              <th data-i18n="thPlayed">Played</th>
+              <th data-i18n="thWins">Wins</th>
+              <th data-i18n="thPF">PF</th>
+              <th data-i18n="thPA">PA</th>
+              <th data-i18n="thDiff">Diff.</th>
+            </tr>
+          </thead>
+          <tbody id="standingsMenBody"></tbody>
+        </table>
+
+        <div class="sub-title" data-i18n="categoryBStandingsTitle">🅱️ Category B Standings</div>
+        <table class="standings">
+          <thead>
+            <tr>
+              <th data-i18n="thPos">Pos</th>
+              <th data-i18n="thName">Name</th>
+              <th data-i18n="thPlayed">Played</th>
+              <th data-i18n="thWins">Wins</th>
+              <th data-i18n="thPF">PF</th>
+              <th data-i18n="thPA">PA</th>
+              <th data-i18n="thDiff">Diff.</th>
+            </tr>
+          </thead>
+          <tbody id="standingsWomenBody"></tbody>
+        </table>
+      </div>
+
+      <div id="standingsOneCategory" style="display:none;">
+        <div class="sub-title" data-i18n="playersStandingsTitle">🏅 Standings</div>
+        <table class="standings">
+          <thead>
+            <tr>
+              <th data-i18n="thPos">Pos</th>
+              <th data-i18n="thName">Name</th>
+              <th data-i18n="thPlayed">Played</th>
+              <th data-i18n="thWins">Wins</th>
+              <th data-i18n="thPF">PF</th>
+              <th data-i18n="thPA">PA</th>
+              <th data-i18n="thDiff">Diff.</th>
+            </tr>
+          </thead>
+          <tbody id="standingsSingleBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section" id="heatmapSection">
+      <div class="section-title" data-i18n="heatmapTitle">📊 Validation Heatmaps</div>
+
+      <div id="heatmapsTwoCategory">
+        <div class="sub-title" data-i18n="partnershipsSubtitle">🤝 Partnerships (Category A vs Category B)</div>
+        <div class="heatmap-grid" id="matrixPartnerContainer" style="grid-template-columns:1fr;"></div>
+
+        <div class="sub-title" data-i18n="oppAATitle">⚔️ Oppositions: Category A vs Category A</div>
+        <div class="heatmap-grid" id="matrixOppMMContainer" style="grid-template-columns:1fr;"></div>
+
+        <div class="sub-title" data-i18n="oppBBTitle">⚔️ Oppositions: Category B vs Category B</div>
+        <div class="heatmap-grid" id="matrixOppWWContainer" style="grid-template-columns:1fr;"></div>
+
+        <div class="sub-title" data-i18n="oppABTitle">⚔️ Oppositions: Category A vs Category B</div>
+        <div class="heatmap-grid" id="matrixOppMWContainer" style="grid-template-columns:1fr;"></div>
+      </div>
+
+      <div id="heatmapsOneCategory" style="display:none;">
+        <div class="sub-title" data-i18n="partnershipsSubtitleOne">🤝 Partnerships</div>
+        <div class="heatmap-grid" id="matrixPartnerContainerOne" style="grid-template-columns:1fr;"></div>
+
+        <div class="sub-title" data-i18n="oppositionsSubtitleOne">⚔️ Oppositions</div>
+        <div class="heatmap-grid" id="matrixOppContainerOne" style="grid-template-columns:1fr;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Author: nkashiri
+/* ═════════════════════════════════════════════════════════════════════════
+   SECTIONS 1–4 BELOW ARE AN UNMODIFIED PORT OF mixedmatches_v1_0.py
+   (schedule generation, round scheduling, evaluation, round validation).
+   Nothing in this block has been changed — only the UI around it (name
+   lists, persistence, scores, standings) is new. Do not edit this block
+   when touching the interface.
+═════════════════════════════════════════════════════════════════════════ */
+
+function range(n) { return Array.from({ length: n }, (_, i) => i); }
+
+function combinations2(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) out.push([i, j]);
+  return out;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function sortedKey(a, b) { return a < b ? a + "_" + b : b + "_" + a; }
+
+function randChoice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+
+async function yieldToUI() { return new Promise(r => setTimeout(r, 0)); }
+
+// ── 1. SCHEDULE GENERATION ──────────────────────────────────────────────
+
+function findBestFemalePair(N, m1, m2, usedFPairs, malePartners, mfOppCount, globalMax) {
+  let bestScore = Infinity;
+  let bestChoice = null;
+
+  for (const [f1, f2] of combinations2(N)) {
+    const fp = sortedKey(f1, f2);
+    if (usedFPairs.has(fp)) continue;
+    for (const crossed of [false, true]) {
+      const pf1 = crossed ? f2 : f1;
+      const pf2 = crossed ? f1 : f2;
+      const oppM1 = pf2;
+      const oppM2 = pf1;
+
+      if (malePartners[m1].has(pf1) || malePartners[m2].has(pf2)) continue;
+
+      const newOpp1 = mfOppCount[m1][oppM1] + 1;
+      const newOpp2 = mfOppCount[m2][oppM2] + 1;
+      const projMax = Math.max(newOpp1, newOpp2, globalMax);
+      const score = projMax * 100 + (newOpp1 + newOpp2);
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestChoice = { f1, f2, crossed, pf1, pf2, oppM1, oppM2 };
+      }
+    }
+  }
+  return bestChoice;
+}
+
+function tryRepair(N, m1, m2, matches, usedFPairs, malePartners, mfOppCount, maxTries = 20) {
+  let touching = [];
+  for (let i = 0; i < matches.length; i++) {
+    const [a, , b] = matches[i];
+    if (a === m1 || b === m1 || a === m2 || b === m2) touching.push(i);
+  }
+  shuffle(touching);
+  touching = touching.slice(0, maxTries);
+
+  const allFPairs = combinations2(N);
+
+  for (const idx of touching) {
+    const [pm1, pf1, pm2, pf2] = matches[idx];
+    const oldFp = sortedKey(pf1, pf2);
+
+    malePartners[pm1].delete(pf1);
+    malePartners[pm2].delete(pf2);
+    usedFPairs.delete(oldFp);
+    mfOppCount[pm1][pf2] -= 1;
+    mfOppCount[pm2][pf1] -= 1;
+
+    const fpOptions = shuffle(allFPairs.slice());
+    let found = false;
+
+    for (const [gf1, gf2] of fpOptions) {
+      const gfp = sortedKey(gf1, gf2);
+      if (usedFPairs.has(gfp)) continue;
+      for (const crossed of [false, true]) {
+        const npf1 = crossed ? gf2 : gf1;
+        const npf2 = crossed ? gf1 : gf2;
+        if (malePartners[pm1].has(npf1) || malePartners[pm2].has(npf2)) continue;
+
+        malePartners[pm1].add(npf1);
+        malePartners[pm2].add(npf2);
+        usedFPairs.add(gfp);
+
+        let unblocked = false;
+        for (const [hf1, hf2] of allFPairs) {
+          if (usedFPairs.has(sortedKey(hf1, hf2))) continue;
+          if ((!malePartners[m1].has(hf1) && !malePartners[m2].has(hf2)) ||
+              (!malePartners[m1].has(hf2) && !malePartners[m2].has(hf1))) {
+            unblocked = true;
+            break;
+          }
+        }
+
+        if (unblocked) {
+          mfOppCount[pm1][npf2] += 1;
+          mfOppCount[pm2][npf1] += 1;
+          matches[idx] = [pm1, npf1, pm2, npf2];
+          found = true;
+          break;
+        }
+
+        malePartners[pm1].delete(npf1);
+        malePartners[pm2].delete(npf2);
+        usedFPairs.delete(gfp);
+      }
+      if (found) break;
+    }
+
+    if (found) return true;
+
+    malePartners[pm1].add(pf1);
+    malePartners[pm2].add(pf2);
+    usedFPairs.add(oldFp);
+    mfOppCount[pm1][pf2] += 1;
+    mfOppCount[pm2][pf1] += 1;
+  }
+  return false;
+}
+
+async function generateBestSchedule(N, numAttempts, log) {
+  let bestMaxOpp = Infinity;
+  let bestCountAtMax = Infinity;
+  let bestMatches = null;
+  const totalMatches = (N * (N - 1)) / 2;
+
+  for (let attempt = 0; attempt < numAttempts; attempt++) {
+    if (attempt % 10 === 0) {
+      log(`Generating schedule… attempt ${attempt}/${numAttempts} (best max-opp so far: ${bestMaxOpp === Infinity ? "–" : bestMaxOpp})`);
+      await yieldToUI();
+    }
+
+    const matches = [];
+    const usedFPairs = new Set();
+    const malePartners = range(N).map(() => new Set());
+    const mfOppCount = range(N).map(() => new Array(N).fill(0));
+    let globalMax = 0;
+
+    const malePairList = shuffle(combinations2(N));
+    let stuck = false;
+
+    for (const [m1, m2] of malePairList) {
+      let bestChoice = findBestFemalePair(N, m1, m2, usedFPairs, malePartners, mfOppCount, globalMax);
+
+      if (!bestChoice) {
+        const repaired = tryRepair(N, m1, m2, matches, usedFPairs, malePartners, mfOppCount);
+        if (repaired) {
+          globalMax = Math.max(...mfOppCount.map(row => Math.max(...row)));
+          bestChoice = findBestFemalePair(N, m1, m2, usedFPairs, malePartners, mfOppCount, globalMax);
+        }
+      }
+
+      if (!bestChoice) { stuck = true; break; }
+
+      const { f1, f2, pf1, pf2, oppM1, oppM2 } = bestChoice;
+      matches.push([m1, pf1, m2, pf2]);
+      malePartners[m1].add(pf1);
+      malePartners[m2].add(pf2);
+      usedFPairs.add(sortedKey(f1, f2));
+      mfOppCount[m1][oppM1] += 1;
+      mfOppCount[m2][oppM2] += 1;
+      globalMax = Math.max(globalMax, mfOppCount[m1][oppM1], mfOppCount[m2][oppM2]);
+    }
+
+    if (stuck || matches.length < totalMatches) continue;
+
+    const currentMax = Math.max(...mfOppCount.map(row => Math.max(...row)));
+    let countAtMax = 0;
+    for (const row of mfOppCount) for (const v of row) if (v === currentMax) countAtMax++;
+
+    if (currentMax < bestMaxOpp || (currentMax === bestMaxOpp && countAtMax < bestCountAtMax)) {
+      bestMaxOpp = currentMax;
+      bestCountAtMax = countAtMax;
+      bestMatches = matches.map(m => m.slice());
+    }
+  }
+
+  log(`Best result — max male-female cross-opposition: ${bestMaxOpp}, pairs achieving that max: ${bestCountAtMax}`);
+  return bestMatches;
+}
+
+// ── 2. ROUND SCHEDULING ─────────────────────────────────────────────────
+
+async function saveReadableSchedule(N, matches, log, maxRestarts = 500, patience = 3000) {
+  const M = matches.length;
+  const MPR = N % 2 === 1 ? (N - 1) / 2 : N / 2;
+  const R = Math.floor(M / MPR);
+
+  function roundConflicts(roundList) {
+    const mc = {}, fc = {};
+    for (const mi of roundList) {
+      const [m1, f1, m2, f2] = matches[mi];
+      mc[m1] = (mc[m1] || 0) + 1; mc[m2] = (mc[m2] || 0) + 1;
+      fc[f1] = (fc[f1] || 0) + 1; fc[f2] = (fc[f2] || 0) + 1;
+    }
+    let v = 0;
+    for (const k in mc) v += Math.max(0, mc[k] - 1);
+    for (const k in fc) v += Math.max(0, fc[k] - 1);
+    return v;
+  }
+
+  let assignment = null;
+  let lastAsgn = null;
+
+  for (let restart = 0; restart < maxRestarts; restart++) {
+    if (restart % 20 === 0) {
+      log(`Assigning matches to rounds… restart ${restart}/${maxRestarts}`);
+      await yieldToUI();
+    }
+
+    const perm = shuffle(range(M));
+    const asgn = new Array(M);
+    perm.forEach((mi, pos) => { asgn[mi] = Math.floor(pos / MPR); });
+
+    const roundLists = range(R).map(() => []);
+    for (let mi = 0; mi < M; mi++) roundLists[asgn[mi]].push(mi);
+
+    let totalV = roundLists.reduce((s, rl) => s + roundConflicts(rl), 0);
+    let noImprove = 0;
+
+    while (totalV > 0 && noImprove < patience) {
+      const conflicted = range(R).filter(r => roundConflicts(roundLists[r]) > 0);
+      const r1 = randChoice(conflicted);
+      const mi1 = randChoice(roundLists[r1]);
+
+      const r2 = randInt(0, R - 1);
+      if (r2 === r1) { noImprove++; continue; }
+      const mi2 = randChoice(roundLists[r2]);
+
+      const oldV = roundConflicts(roundLists[r1]) + roundConflicts(roundLists[r2]);
+
+      roundLists[r1] = roundLists[r1].filter(x => x !== mi1); roundLists[r1].push(mi2);
+      roundLists[r2] = roundLists[r2].filter(x => x !== mi2); roundLists[r2].push(mi1);
+      asgn[mi1] = r2; asgn[mi2] = r1;
+
+      const newV = roundConflicts(roundLists[r1]) + roundConflicts(roundLists[r2]);
+
+      if (newV < oldV) { totalV += newV - oldV; noImprove = 0; }
+      else if (newV === oldV) { noImprove++; }
+      else {
+        roundLists[r1] = roundLists[r1].filter(x => x !== mi2); roundLists[r1].push(mi1);
+        roundLists[r2] = roundLists[r2].filter(x => x !== mi1); roundLists[r2].push(mi2);
+        asgn[mi1] = r1; asgn[mi2] = r2;
+        noImprove++;
+      }
+    }
+
+    lastAsgn = asgn;
+    if (totalV === 0) { assignment = asgn; log(`Round assignment found (restart ${restart + 1}).`); break; }
+  }
+
+  if (!assignment) { log("Warning: perfect round assignment not found; using last attempt."); assignment = lastAsgn; }
+
+  const rounds = range(R).map(() => []);
+  assignment.forEach((r, mi) => rounds[r].push(matches[mi]));
+  return rounds;
+}
+
+// ── 3. EVALUATION ────────────────────────────────────────────────────────
+
+function createEvaluationTables(N, matches) {
+  const mmOpp = range(N).map(() => new Array(N).fill(0));
+  const ffOpp = range(N).map(() => new Array(N).fill(0));
+  const mfPart = range(N).map(() => new Array(N).fill(0));
+  const mfOpp = range(N).map(() => new Array(N).fill(0));
+
+  for (const [m1, f1, m2, f2] of matches) {
+    mmOpp[m1][m2] += 1; mmOpp[m2][m1] += 1;
+    ffOpp[f1][f2] += 1; ffOpp[f2][f1] += 1;
+    mfPart[m1][f1] += 1; mfPart[m2][f2] += 1;
+    mfOpp[m1][f2] += 1; mfOpp[m2][f1] += 1;
+  }
+
+  const offDiagMax = (mat) => {
+    let m = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) m = Math.max(m, mat[i][j]);
+    return m;
+  };
+  const flatMax = (mat) => Math.max(...mat.map(row => Math.max(...row)));
+
+  return {
+    mmOpp, ffOpp, mfPart, mfOpp,
+    maxMM: offDiagMax(mmOpp),
+    maxFF: offDiagMax(ffOpp),
+    maxPart: flatMax(mfPart),
+    maxOpp: flatMax(mfOpp),
+  };
+}
+
+// ── 4. ROUND VALIDATION ─────────────────────────────────────────────────
+
+function validateRounds(N, rounds) {
+  const MPR = N % 2 === 1 ? (N - 1) / 2 : N / 2;
+  let allOk = true;
+  const sizes = rounds.map(r => r.length);
+  const sizeOk = sizes.every(s => s === MPR);
+  if (!sizeOk) allOk = false;
+
+  let conflictRounds = [];
+  rounds.forEach((rnd, i) => {
+    const males = [], females = [];
+    for (const [m1, f1, m2, f2] of rnd) { males.push(m1, m2); females.push(f1, f2); }
+    if (new Set(males).size !== males.length || new Set(females).size !== females.length) conflictRounds.push(i + 1);
+  });
+  if (conflictRounds.length) allOk = false;
+
+  return { allOk, sizeOk, sizes, expected: MPR, conflictRounds };
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   SINGLE-CATEGORY (ONE POOL) SCHEDULE GENERATION — a port of
+   malematches_v1_1.py: N players from one pool, 2-vs-2, everyone plays the
+   same number of matches, delivered in two nested phases:
+     OPTION A (BASE only)   — the "fewer matches" design
+     OPTION B (BASE + EXTRA) — the "more matches" design
+   Depending on N mod 4, a small exception graph of pairs may never partner
+   in BASE (mod 2: a perfect matching; mod 3: a Hamiltonian cycle; mod 0/1:
+   no exceptions at all) — those pairs play together twice, as fixed teams,
+   in EXTRA. This block is independent of the two-category algorithm above
+   and does not modify it.
+═════════════════════════════════════════════════════════════════════════ */
+
+function applyOppSingle(match, opp, sign) {
+  const [[a, b], [c, d]] = match;
+  for (const x of [a, b]) for (const y of [c, d]) { opp[x][y] += sign; opp[y][x] += sign; }
+}
+
+function buildExceptionsAndExtra(N) {
+  const players = shuffle(range(N));
+  const mod = N % 4;
+
+  if (mod === 0 || mod === 1) return { exceptions: [], extra: [] };
+
+  if (mod === 2) {
+    // Perfect matching: consecutive players in the shuffled order.
+    const edges = [];
+    for (let i = 0; i < N / 2; i++) edges.push([players[2 * i], players[2 * i + 1]].sort((x, y) => x - y));
+    const k = edges.length;
+    const order = shuffle(range(k));
+    const extra = range(k).map(i => [edges[order[i]], edges[order[(i + 1) % k]]]);
+    return { exceptions: edges, extra };
+  }
+
+  // mod === 3: Hamiltonian cycle; edge i vs edge i+2 → disjoint teams, each edge plays twice.
+  const edges = [];
+  for (let i = 0; i < N; i++) edges.push([players[i], players[(i + 1) % N]].sort((x, y) => x - y));
+  const extra = range(N).map(i => [edges[i], edges[(i + 2) % N]]);
+  return { exceptions: edges, extra };
+}
+
+function mostConstrainedSingle(unused) {
+  let bestP = null, bestN = Infinity;
+  for (const p of unused) {
+    const [a, b] = p;
+    let n = 0;
+    for (const q of unused) {
+      if (q === p) continue;
+      if (a !== q[0] && a !== q[1] && b !== q[0] && b !== q[1]) n++;
+    }
+    if (n < bestN) { bestP = p; bestN = n; if (n === 0) break; }
+  }
+  return bestP;
+}
+
+function bestPartnerSingle(p, unused, opp, globalMax) {
+  const [a, b] = p;
+  let bestScore = Infinity, bestQ = null;
+  for (const q of unused) {
+    if (q === p) continue;
+    const [c, d] = q;
+    if (a === c || a === d || b === c || b === d) continue;
+    const v = [opp[a][c] + 1, opp[a][d] + 1, opp[b][c] + 1, opp[b][d] + 1];
+    const score = Math.max(globalMax, ...v) * 100 + v.reduce((s, x) => s + x, 0);
+    if (score < bestScore) { bestScore = score; bestQ = q; }
+  }
+  return bestQ;
+}
+
+function tryRepairSingle(p, matches, unused, opp, maxTries = 25) {
+  const [a, b] = p;
+  const idxs = shuffle(range(matches.length)).slice(0, maxTries);
+
+  for (const idx of idxs) {
+    const [q1, q2] = matches[idx];
+    for (const [keep, back] of [[q1, q2], [q2, q1]]) {
+      if (a === keep[0] || a === keep[1] || b === keep[0] || b === keep[1]) continue;
+      const viable = unused.some(q => q !== p && back[0] !== q[0] && back[0] !== q[1] && back[1] !== q[0] && back[1] !== q[1]);
+      if (!viable) continue;
+
+      applyOppSingle(matches[idx], opp, -1);
+      matches[idx] = [p, keep];
+      applyOppSingle(matches[idx], opp, +1);
+      const pIdx = unused.indexOf(p);
+      if (pIdx !== -1) unused.splice(pIdx, 1);
+      unused.push(back);
+      return true;
+    }
+  }
+  return false;
+}
+
+async function generateBestScheduleSingle(N, numAttempts, log) {
+  let bestMaxOpp = Infinity;
+  let bestCountAtMax = Infinity;
+  let bestResult = null;
+
+  for (let attempt = 0; attempt < numAttempts; attempt++) {
+    if (attempt % 10 === 0) {
+      log(`Generating schedule… attempt ${attempt}/${numAttempts} (best max-opp so far: ${bestMaxOpp === Infinity ? "–" : bestMaxOpp})`);
+      await yieldToUI();
+    }
+
+    const { exceptions, extra } = buildExceptionsAndExtra(N);
+    const opp = range(N).map(() => new Array(N).fill(0));
+    for (const m of extra) applyOppSingle(m, opp, +1);
+    let globalMax = extra.length ? Math.max(...opp.map(row => Math.max(...row))) : 0;
+
+    const excSet = new Set(exceptions.map(([i, j]) => sortedKey(i, j)));
+    let unused = combinations2(N).filter(([i, j]) => !excSet.has(sortedKey(i, j)));
+    const matches = [];
+    let ok = true;
+
+    while (unused.length > 0) {
+      const p = mostConstrainedSingle(unused);
+      let q = bestPartnerSingle(p, unused, opp, globalMax);
+
+      if (!q) {
+        if (tryRepairSingle(p, matches, unused, opp)) {
+          globalMax = Math.max(...opp.map(row => Math.max(...row)));
+          continue;
+        }
+        ok = false; break;
+      }
+
+      const match = [p, q];
+      matches.push(match);
+      unused = unused.filter(x => x !== p && x !== q);
+      applyOppSingle(match, opp, +1);
+      const [[a, b], [c, d]] = match;
+      globalMax = Math.max(globalMax, opp[a][c], opp[a][d], opp[b][c], opp[b][d]);
+    }
+
+    if (!ok) continue;
+
+    let curMax = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) curMax = Math.max(curMax, opp[i][j]);
+    let countAtMax = 0;
+    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) if (opp[i][j] === curMax) countAtMax++;
+
+    if (curMax < bestMaxOpp || (curMax === bestMaxOpp && countAtMax < bestCountAtMax)) {
+      bestMaxOpp = curMax;
+      bestCountAtMax = countAtMax;
+      bestResult = { baseMatches: matches.map(m => m.slice()), extraMatches: extra, exceptions };
+    }
+  }
+
+  log(`Best result — max opposition (full schedule): ${bestMaxOpp === Infinity ? "–" : bestMaxOpp}, pairs achieving that max: ${bestCountAtMax === Infinity ? "–" : bestCountAtMax}`);
+  return bestResult;
+}
+
+// Note: unlike the two-category source (which schedules matches into
+// simultaneous-play rounds — a resolvable bipartite design guaranteed to
+// exist), malematches_v1_1.py has no round concept at all: it just emits a
+// flat match list, BASE matches first, EXTRA matches last (see
+// save_schedule_csv). A single pool of players doesn't admit that kind of
+// guaranteed round partition in general, so this port keeps the same flat
+// presentation — matches are shuffled for display, not split into rounds.
+
+function createEvaluationTablesSingle(N, matches) {
+  const part = range(N).map(() => new Array(N).fill(0));
+  const opp = range(N).map(() => new Array(N).fill(0));
+
+  for (const [[a, b], [c, d]] of matches) {
+    part[a][b] += 1; part[b][a] += 1;
+    part[c][d] += 1; part[d][c] += 1;
+    for (const x of [a, b]) for (const y of [c, d]) { opp[x][y] += 1; opp[y][x] += 1; }
+  }
+
+  const offDiagMax = (mat) => {
+    let m = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) m = Math.max(m, mat[i][j]);
+    return m;
+  };
+
+  return { part, opp, maxPart: offDiagMax(part), maxOpp: offDiagMax(opp) };
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   EVERYTHING BELOW THIS LINE IS NEW UI / APP LOGIC: name lists, persistence
+   (folder autosave + JSON import/export), editable scores, standings, and
+   heatmap rendering with real names. None of it touches the functions above.
+═════════════════════════════════════════════════════════════════════════ */
+
+// ── i18n ─────────────────────────────────────────────────────────────────
+// Note: the progress messages logged *inside* the schedule-generation
+// algorithm above (generateBestSchedule / saveReadableSchedule) are not
+// covered here, since translating them would mean editing that block.
+
+let currentLang = 'en';
+
+const I18N = {
+  en: {
+    appTitle: "Beach Volleyball Scheduler",
+    appSub: "Generates a fair 2-vs-2 round-robin schedule, then tracks scores, standings and validation heatmaps for it.",
+    sectionConfigTitle: "Configuration",
+    tournamentNameLabel: "Tournament name (used as the save-folder name)",
+    tournamentNamePlaceholder: "e.g. Summer_Tournament_2026",
+    modeLabel: "Tournament type",
+    modeTwoLabel: "Two categories (mixed pairs)",
+    modeOneLabel: "One category (open pairs)",
+    categoryALabel: "Category A (one per line)",
+    categoryBLabel: "Category B (one per line)",
+    playersLabel: "Players (one per line)",
+    showConfigLabel: "Show config parameters",
+    generateBtnLabel: "🟢 Generate Optimized Schedule",
+    resetBtnLabel: "🗑️ Reset / New Tournament",
+    hintText: "Category A and B must have the same number of names (no need for an even count). Above ~14 per category, generation can take a while in-browser.",
+    hintTextOne: "Enter at least 5 names. Teams are drawn from this single pool; depending on the number of players, a small number of pairs may never partner in the base schedule — see the extra-matches option below. Above ~16 players, generation can take a while in-browser.",
+    maxRestartsHintOne: "num_attempts is the only tuning knob for one-category mode — there's no separate round-scheduling pass, so max_restarts doesn't apply here.",
+    saveFolderTitle: "💾 Save to folder",
+    pickFolderBtnLabel: "📁 Select Folder (choose where to keep this tournament's data)",
+    existingTournamentsLabel: "Tournaments found in this folder",
+    newTournamentOption: "-- New tournament --",
+    fallbackNote: "💡 Alternative method (always works, even opening this file by double-click): save/load a JSON file manually.",
+    exportBtnLabel: "⬇️ Export Data (JSON)",
+    importBtnLabel: "⬆️ Import Data (JSON)",
+    scheduleResultsTitle: "Schedule &amp; Results",
+    standingsTitle: "🏆 Individual Standings",
+    categoryAStandingsTitle: "🅰️ Category A Standings",
+    categoryBStandingsTitle: "🅱️ Category B Standings",
+    playersStandingsTitle: "🏅 Standings",
+    thPos: "Pos", thName: "Name", thPlayed: "Played", thWins: "Wins", thPF: "PF", thPA: "PA", thDiff: "Diff.",
+    heatmapTitle: "📊 Validation Heatmaps",
+    partnershipsSubtitle: "🤝 Partnerships (Category A vs Category B)",
+    oppAATitle: "⚔️ Oppositions: Category A vs Category A",
+    oppBBTitle: "⚔️ Oppositions: Category B vs Category B",
+    oppABTitle: "⚔️ Oppositions: Category A vs Category B",
+    partnershipsSubtitleOne: "🤝 Partnerships",
+    oppositionsSubtitleOne: "⚔️ Oppositions",
+
+    noFolder: "No folder selected.",
+    fileProtocolWarning: "⚠️ You are opening this file by double-click (file://). In this mode Chrome/Edge often block folder selection silently. If the button below does nothing, use the Export/Import method further down.",
+    folderLinked: '✅ Folder linked: "{{name}}"',
+    folderChosenPreviously: '📁 A folder was chosen previously: click "Select Folder" to relink it.',
+    folderPickerError: '❌ Could not open the folder picker ({{name}}: {{message}}). Use the Export/Import method below.',
+    savedTo: '✅ Saved to "{{path}}"',
+    saveError: '❌ Error saving to folder: {{message}} — use "Export Data (JSON)" to avoid losing data.',
+    noFolderLinkedWarning: '⚠️ No folder linked: data is only in memory. Use "Export Data (JSON)" to save it, or link a folder.',
+
+    alertFolderPickerFail: 'Could not open the folder picker in this browser mode.\n\nReason: {{name}} — {{message}}\n\nThis often happens when the file is opened by double-click (file://) instead of via a web server.\n\nUse the "Export Data (JSON)" and "Import Data (JSON)" buttons below instead: they always work.',
+    alertCouldNotRead: "Could not read this tournament's data from the folder.",
+    alertInvalidFile: "Invalid file.",
+    alertMinNames: "Enter at least 2 names in Category A and 2 in Category B.",
+    alertUnequalNames: "The number of names in Category A ({{a}}) must equal the number in Category B ({{b}}).",
+    alertMinNamesOne: "Enter at least 5 player names.",
+    alertInvalidAttempts: "Please enter a valid num_attempts.",
+    alertInvalidRestarts: "Please enter a valid max_restarts.",
+    confirmReset: "Are you sure you want to reset everything? Data in memory will be lost (any file already saved on disk is NOT deleted automatically).",
+
+    statusStarting: "Starting…",
+    statusNoValidSchedule: "No valid schedule found — try again.",
+    statusDone: "Done. {{matches}} matches across {{rounds}} rounds.",
+    statusDoneOne: "Done. {{matches}} matches.",
+    statusValidationIssue: " (Note: round validation flagged an issue — see console.)",
+
+    statMaxAA: "Max A–A opposition (target 1)",
+    statMaxBB: "Max B–B opposition (target 1)",
+    statMaxPartnership: "Max partnership (target ≤1)",
+    statMaxCross: "Max A–B cross-opposition",
+    statMaxPartnershipOne: "Max partnership (target 1, or 2 for extra pairs)",
+    statMaxOppositionOne: "Max opposition count",
+
+    badgeIntro: "🎯 <b>Schedule optimized for {{n}} participants in Category A and {{n}} in Category B</b>",
+    badgeRounds: "• {{rounds}} rounds | <b>{{matches}} total matches</b>",
+    badgeIndividual: "• <b>Individual matches:</b> each participant plays exactly <b>{{target}} matches</b>.",
+    badgePartners: "• <b>Partners:</b> each Category A participant partners exactly once with each Category B participant (and vice versa).",
+    badgeAlgorithm: "• <b>Algorithm:</b> greedy assignment with targeted repair, minimizing the worst cross-opposition count.",
+
+    badgeIntroOne: "🎯 <b>Schedule optimized for {{n}} participants (single category)</b>",
+    badgeMatchesOne: "• <b>{{matches}} total matches</b> (no fixed rounds — pair 2-vs-2 matches up as courts allow).",
+    badgeIndividualOne: "• <b>Individual matches:</b> each participant plays exactly <b>{{target}} matches</b> in the base schedule (option A).",
+    badgePartnersOne: "• <b>Partners:</b> each participant partners exactly once with almost every other participant; a small number of pairs (shown below) never partner in the base schedule.",
+    badgeAlgorithmOne: "• <b>Algorithm:</b> greedy assignment with targeted repair, minimizing the worst opposition count.",
+    badgeExtraOne: "• <b>Extra phase (option B):</b> {{count}} additional match(es), bringing every participant to {{target}} matches total — the pairs that never partnered in the base phase play twice as fixed teams.",
+
+    extraCheckboxLabelTwo: "➕ Add missing partnerships as extra matches (shown in light blue)",
+    extraCheckboxLabelOne: "➕ Play the extra phase too (option B, shown in light blue)",
+    extraHintTwo: "The base schedule above is never altered by this — it only adds separate extra matches on top, filling in the one partnership each player is missing, where possible.",
+    extraHintOne: "The base schedule above (option A) is never altered by this. Stopping there is option A; also playing the extra matches is option B, where the pairs that never partnered in the base phase play together twice as fixed teams. For some player counts there is no extra phase at all — every pair already partners exactly once in the base schedule.",
+    extraSectionTitle: "➕ Additional Matches (missing partnerships filled in)",
+    extraSectionTitleOne: "➕ Extra Matches (option B)",
+    extraLeftoverNote: "{{count}} missing partnership(s) could not be turned into an extra match without breaking the no-3 cross-opposition rule, and were left out.",
+    extraRepeatNote: "The number of missing partnerships was odd, so a second set of {{count}} existing partnerships was found to pair against them — every player therefore plays two extra matches instead of one, keeping everyone's total match count equal.",
+    extraNoneFeasible: "No additional matches could be added without breaking the no-3 cross-opposition rule.",
+    extraExceptionNoteOne: "These pairs never partner in the base phase, so here they play together twice as fixed teams: {{pairs}}.",
+    extraNoneApplicableOne: "No extra phase for this number of players — every pair already partners exactly once in the base schedule.",
+    extraBadgeLabel: "EXTRA",
+    statusLabelNeutral: "Not set",
+    statusLabelDone: "Done",
+    statusLabelOngoing: "Ongoing",
+    statusLabelNext: "Next",
+    priorityColumnTooltip: "Neutral matches only: sum, over this match's players, of how far each is from the most-played player in their category (their own queued \"next\" matches count too). Higher means these players could use scheduling sooner.",
+    badgeExtra: "• <b>Extra matches:</b> {{count}} additional match(es) added to fill in missing partnerships (shown in light blue).",
+    statusComputingExtra: "Computing additional matches for missing partnerships…",
+  },
+  it: {
+    appTitle: "Programma Torneo Beach Volley",
+    appSub: "Genera un calendario equo 2 contro 2, poi tiene traccia di punteggi, classifiche e heatmap di controllo.",
+    sectionConfigTitle: "Configurazione",
+    tournamentNameLabel: "Nome torneo (usato come nome della cartella di salvataggio)",
+    tournamentNamePlaceholder: "es. Torneo_Estate_2026",
+    modeLabel: "Tipo di torneo",
+    modeTwoLabel: "Due categorie (coppie miste)",
+    modeOneLabel: "Una categoria (coppie libere)",
+    categoryALabel: "Categoria A (una per riga)",
+    categoryBLabel: "Categoria B (una per riga)",
+    playersLabel: "Giocatori (uno per riga)",
+    showConfigLabel: "Mostra parametri di configurazione",
+    generateBtnLabel: "🟢 Genera Calendario Ottimizzato",
+    resetBtnLabel: "🗑️ Resetta / Nuovo Torneo",
+    hintText: "Categoria A e B devono avere lo stesso numero di nomi (non serve un numero pari). Sopra ~14 per categoria, la generazione può richiedere tempo nel browser.",
+    hintTextOne: "Inserisci almeno 5 nomi. Le squadre vengono formate da questo unico gruppo di giocatori; a seconda del numero di giocatori, alcune coppie potrebbero non fare mai squadra nel calendario base — vedi l'opzione partite extra qui sotto. Sopra ~16 giocatori, la generazione può richiedere tempo nel browser.",
+    maxRestartsHintOne: "num_attempts è l'unico parametro rilevante per la modalità a categoria unica — non c'è una fase separata di assegnazione turni, quindi max_restarts non ha effetto qui.",
+    saveFolderTitle: "💾 Salvataggio su cartella",
+    pickFolderBtnLabel: "📁 Seleziona Cartella (scegli dove salvare i dati di questo torneo)",
+    existingTournamentsLabel: "Tornei trovati in questa cartella",
+    newTournamentOption: "-- Nuovo torneo --",
+    fallbackNote: "💡 Metodo alternativo (funziona sempre, anche aprendo il file con doppio click): salva/carica un file JSON manualmente.",
+    exportBtnLabel: "⬇️ Esporta Dati (JSON)",
+    importBtnLabel: "⬆️ Importa Dati (JSON)",
+    scheduleResultsTitle: "Calendario e Risultati",
+    standingsTitle: "🏆 Classifica Individuale",
+    categoryAStandingsTitle: "🅰️ Classifica Categoria A",
+    categoryBStandingsTitle: "🅱️ Classifica Categoria B",
+    playersStandingsTitle: "🏅 Classifica",
+    thPos: "Pos", thName: "Nome", thPlayed: "Giocate", thWins: "Vittorie", thPF: "P.Fatti", thPA: "P.Subiti", thDiff: "Diff.",
+    heatmapTitle: "📊 Heatmap di Controllo",
+    partnershipsSubtitle: "🤝 Partner (Categoria A vs Categoria B)",
+    oppAATitle: "⚔️ Avversari: Categoria A vs Categoria A",
+    oppBBTitle: "⚔️ Avversari: Categoria B vs Categoria B",
+    oppABTitle: "⚔️ Avversari: Categoria A vs Categoria B",
+    partnershipsSubtitleOne: "🤝 Partner",
+    oppositionsSubtitleOne: "⚔️ Avversari",
+
+    noFolder: "Nessuna cartella selezionata.",
+    fileProtocolWarning: "⚠️ Stai aprendo questo file con doppio click (file://). In questa modalità Chrome/Edge spesso bloccano la selezione della cartella senza errori visibili. Se il pulsante qui sotto non fa nulla, usa il metodo Esporta/Importa più in basso.",
+    folderLinked: '✅ Cartella collegata: "{{name}}"',
+    folderChosenPreviously: '📁 Una cartella era stata scelta in precedenza: clicca "Seleziona Cartella" per ricollegarla.',
+    folderPickerError: '❌ Impossibile aprire il selettore di cartella ({{name}}: {{message}}). Usa il metodo Esporta/Importa qui sotto.',
+    savedTo: '✅ Salvato in "{{path}}"',
+    saveError: '❌ Errore nel salvataggio su cartella: {{message}} — usa "Esporta Dati (JSON)" per non perdere i dati.',
+    noFolderLinkedWarning: '⚠️ Nessuna cartella collegata: i dati sono solo in memoria. Usa "Esporta Dati (JSON)" per salvarli, oppure collega una cartella.',
+
+    alertFolderPickerFail: 'Impossibile aprire il selettore di cartella in questa modalità del browser.\n\nMotivo: {{name}} — {{message}}\n\nQuesto succede spesso quando il file viene aperto con doppio click (file://) invece che tramite un server web.\n\nUsa i pulsanti "Esporta Dati (JSON)" e "Importa Dati (JSON)" qui sotto: funzionano sempre.',
+    alertCouldNotRead: "Impossibile leggere i dati di questo torneo dalla cartella.",
+    alertInvalidFile: "File non valido.",
+    alertMinNames: "Inserisci almeno 2 nomi in Categoria A e 2 in Categoria B.",
+    alertUnequalNames: "Il numero di nomi in Categoria A ({{a}}) deve essere uguale al numero in Categoria B ({{b}}).",
+    alertMinNamesOne: "Inserisci almeno 5 nomi di giocatori.",
+    alertInvalidAttempts: "Inserisci un valore valido per num_attempts.",
+    alertInvalidRestarts: "Inserisci un valore valido per max_restarts.",
+    confirmReset: "Sei sicuro di voler resettare tutto? I dati in memoria andranno persi (un file eventualmente già salvato su disco NON viene eliminato automaticamente).",
+
+    statusStarting: "Avvio…",
+    statusNoValidSchedule: "Nessun calendario valido trovato — riprova.",
+    statusDone: "Fatto. {{matches}} partite in {{rounds}} turni.",
+    statusDoneOne: "Fatto. {{matches}} partite.",
+    statusValidationIssue: " (Nota: la validazione dei turni ha segnalato un problema — vedi console.)",
+
+    statMaxAA: "Massima opposizione A–A (obiettivo 1)",
+    statMaxBB: "Massima opposizione B–B (obiettivo 1)",
+    statMaxPartnership: "Massimo abbinamenti partner (obiettivo ≤1)",
+    statMaxCross: "Massima opposizione incrociata A–B",
+    statMaxPartnershipOne: "Massimo abbinamenti partner (obiettivo 1, o 2 per le coppie extra)",
+    statMaxOppositionOne: "Massima opposizione",
+
+    badgeIntro: "🎯 <b>Calendario ottimizzato per {{n}} partecipanti in Categoria A e {{n}} in Categoria B</b>",
+    badgeRounds: "• {{rounds}} turni | <b>{{matches}} partite totali</b>",
+    badgeIndividual: "• <b>Partite individuali:</b> ciascun partecipante gioca esattamente <b>{{target}} partite</b>.",
+    badgePartners: "• <b>Partner:</b> ogni partecipante di Categoria A fa coppia esattamente una volta con ciascun partecipante di Categoria B (e viceversa).",
+    badgeAlgorithm: "• <b>Algoritmo:</b> assegnazione greedy con riparazione mirata, minimizzando il numero massimo di opposizioni incrociate.",
+
+    badgeIntroOne: "🎯 <b>Calendario ottimizzato per {{n}} partecipanti (categoria unica)</b>",
+    badgeMatchesOne: "• <b>{{matches}} partite totali</b> (nessun turno fisso — abbina le partite 2 contro 2 in base ai campi disponibili).",
+    badgeIndividualOne: "• <b>Partite individuali:</b> ciascun partecipante gioca esattamente <b>{{target}} partite</b> nel calendario base (opzione A).",
+    badgePartnersOne: "• <b>Partner:</b> ogni partecipante fa coppia esattamente una volta con quasi tutti gli altri; un piccolo numero di coppie (indicate sotto) non fa mai squadra nel calendario base.",
+    badgeAlgorithmOne: "• <b>Algoritmo:</b> assegnazione greedy con riparazione mirata, minimizzando il numero massimo di opposizioni.",
+    badgeExtraOne: "• <b>Fase extra (opzione B):</b> {{count}} partita/e aggiuntiva/e, che portano ogni partecipante a {{target}} partite totali — le coppie che non hanno mai fatto squadra nella fase base giocano insieme due volte come squadre fisse.",
+
+    extraCheckboxLabelTwo: "➕ Aggiungi i partner mancanti come partite extra (mostrate in azzurro)",
+    extraCheckboxLabelOne: "➕ Gioca anche la fase extra (opzione B, mostrata in azzurro)",
+    extraHintTwo: "Il calendario base sopra non viene mai modificato da questo — vengono solo aggiunte partite extra separate, per completare il partner mancante di ciascun giocatore, dove possibile.",
+    extraHintOne: "Il calendario base sopra (opzione A) non viene mai modificato da questo. Fermarsi lì è l'opzione A; giocare anche le partite extra è l'opzione B, in cui le coppie che non hanno mai fatto squadra nella fase base giocano insieme due volte come squadre fisse. Per alcuni numeri di giocatori non esiste alcuna fase extra — ogni coppia fa già squadra esattamente una volta nel calendario base.",
+    extraSectionTitle: "➕ Partite Extra (partner mancanti completati)",
+    extraSectionTitleOne: "➕ Partite Extra (opzione B)",
+    extraNoneFeasible: "Non è stato possibile aggiungere partite extra senza violare la regola che vieta i 3 nell'opposizione incrociata.",
+    extraLeftoverNote: "{{count}} partner mancante/i non è/sono stato/i trasformato/i in partita extra senza violare la regola che vieta i 3 nell'opposizione incrociata, ed è/sono stato/i escluso/i.",
+    extraRepeatNote: "Il numero di partner mancanti era dispari, quindi è stato trovato un secondo gruppo di {{count}} partner esistenti da abbinare a essi — ogni giocatore gioca quindi due partite extra invece di una, mantenendo uguale il numero totale di partite per tutti.",
+    extraExceptionNoteOne: "Queste coppie non fanno mai squadra nella fase base, quindi qui giocano insieme due volte come squadre fisse: {{pairs}}.",
+    extraNoneApplicableOne: "Nessuna fase extra per questo numero di giocatori — ogni coppia fa già squadra esattamente una volta nel calendario base.",
+    extraBadgeLabel: "EXTRA",
+    statusLabelNeutral: "Non impostata",
+    statusLabelDone: "Fatta",
+    statusLabelOngoing: "In corso",
+    statusLabelNext: "Prossima",
+    priorityColumnTooltip: "Solo per le partite non impostate: somma, sui giocatori di questa partita, di quanto ciascuno è distante dal giocatore più impegnato della propria categoria (contano anche le proprie partite \"prossime\" in coda). Un valore più alto significa che questi giocatori potrebbero aver bisogno di giocare prima.",
+    badgeExtra: "• <b>Partite extra:</b> {{count}} partita/e extra aggiunta/e per completare i partner mancanti (mostrate in azzurro).",
+    statusComputingExtra: "Calcolo delle partite extra per i partner mancanti…",
+  },
+};
+
+function t(key, vars) {
+  let str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+  if (vars) for (const k in vars) str = str.replace(new RegExp('{{' + k + '}}', 'g'), vars[k]);
+  return str;
+}
+
+function applyStaticTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.innerHTML = t(el.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+  });
+  document.getElementById('htmlRoot').lang = currentLang;
+}
+
+function setLanguage(lang) {
+  currentLang = lang;
+  document.getElementById('langEnBtn').classList.toggle('active', lang === 'en');
+  document.getElementById('langItBtn').classList.toggle('active', lang === 'it');
+  applyStaticTranslations();
+  applyExtraTexts();
+  renderFolderStatus();
+  if (tournamentMode === 'one') {
+    if (singleMatches.length > 0) renderAllSingle();
+  } else {
+    if (scheduleMatches.length > 0) renderAll();
+  }
+}
+
+// ── Tournament-type mode switching (two categories vs. one category) ───
+
+function applyExtraTexts() {
+  const isOne = tournamentMode === 'one';
+  document.getElementById('extraCheckboxLabelText').textContent = t(isOne ? 'extraCheckboxLabelOne' : 'extraCheckboxLabelTwo');
+  document.getElementById('extraHintText').textContent = t(isOne ? 'extraHintOne' : 'extraHintTwo');
+}
+
+function applyModeVisibility() {
+  const isOne = tournamentMode === 'one';
+  document.getElementById('modeOne').checked = isOne;
+  document.getElementById('modeTwo').checked = !isOne;
+  document.getElementById('inputsTwoCategory').style.display = isOne ? 'none' : 'flex';
+  document.getElementById('inputsOneCategory').style.display = isOne ? 'flex' : 'none';
+  document.getElementById('hintTwoCategory').style.display = isOne ? 'none' : 'block';
+  document.getElementById('hintOneCategory').style.display = isOne ? 'block' : 'none';
+  document.getElementById('standingsTwoCategory').style.display = isOne ? 'none' : 'block';
+  document.getElementById('standingsOneCategory').style.display = isOne ? 'block' : 'none';
+  document.getElementById('heatmapsTwoCategory').style.display = isOne ? 'none' : 'block';
+  document.getElementById('heatmapsOneCategory').style.display = isOne ? 'block' : 'none';
+  document.getElementById('maxRestartsField').style.display = isOne ? 'none' : 'block';
+  document.getElementById('maxRestartsHintOne').style.display = isOne ? 'block' : 'none';
+  applyExtraTexts();
+}
+
+function onModeChange() {
+  tournamentMode = document.querySelector('input[name="tournamentMode"]:checked').value;
+  applyModeVisibility();
+  // Switching modes invalidates whatever was previously generated/displayed.
+  document.getElementById('results').style.display = 'none';
+  scheduleMatches = [];
+  singleMatches = [];
+}
+
+// ── Folder status (kept as a state key so it can be re-translated) ─────
+
+let folderStatusKey = 'noFolder';
+let folderStatusVars = {};
+
+function setFolderStatusKey(key, vars) {
+  folderStatusKey = key;
+  folderStatusVars = vars || {};
+  renderFolderStatus();
+}
+function renderFolderStatus() {
+  const el = document.getElementById('folderStatus');
+  if (el) el.textContent = t(folderStatusKey, folderStatusVars);
+}
+
+let tournamentMode = 'two'; // 'two' (mixed pairs, two categories) | 'one' (single category)
+
+let menListGlobal = [];
+let womenListGlobal = [];
+let scheduleMatches = [];   // {id, round, m1, f1, m2, f2, scoreA, scoreB}
+let players = {};
+let evalTables = null;
+let totalTargetRounds = 0;
+let roundsCount = 0;
+
+// ── Single-category state (mode = 'one') — kept fully separate from the
+//    two-category state above; see SINGLE-CATEGORY SCHEDULE GENERATION. ──
+let playersListGlobal = [];
+let singleMatches = [];             // base phase (option A), flat list: {id, a, b, c, d, scoreA, scoreB}
+let singleExtraMatches = [];        // extra phase (option B): same fields + isExtra:true
+let singlePlayers = {};             // {name: {played, wins, pf, ps}}
+let singleEvalTables = null;        // {part, opp, maxPart, maxOpp} — base phase only
+let singleExtraCombinedEval = null; // same shape, base + extra combined
+let singleExceptions = [];          // [[i,j], ...] pairs that never partner in the base phase
+let singleTargetBase = 0;           // matches per player, base phase (option A)
+let singleTargetFull = 0;           // matches per player, base + extra (option B)
+
+// ── Additional-matches feature state (purely additive; never touches the
+//    schedule-generation algorithm above) ───────────────────────────────
+let extraEnabled = false;
+let extraMatches = [];              // {id, m1, f1, m2, f2, scoreA, scoreB, isExtra:true}
+let extraLeftoverPartnerships = [];  // partnerships that couldn't be paired (hard constraint)
+let extraChangedCells = { mmOpp: [], ffOpp: [], mfOpp: [], mfPart: [] }; // ["i,j", ...]
+let extraCombinedEval = null;       // evalTables-shaped object including extras
+let extraPlayerSet = new Set();     // names of players involved in an extra match
+let extraMatchesPerPlayer = 0;      // 1 (M even) or 2 (M odd) — kept equal across all players
+
+let baseDirHandle = null;
+let tournamentDirHandle = null;
+const supportsFS = 'showDirectoryPicker' in window;
+
+// ── Folder handle persistence (IndexedDB) ───────────────────────────────
+
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('mixedmatches_fs_db', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('handles');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbSet(key, val) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put(val, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('handles', 'readonly');
+    const req = tx.objectStore('handles').get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function sanitizeFolderName(name) {
+  return (name || 'Untitled_Tournament').trim().replace(/[\\/:*?"<>|]/g, '_') || 'Untitled_Tournament';
+}
+function getTournamentName() {
+  return document.getElementById('tournamentName').value.trim() || 'Untitled_Tournament';
+}
+function toggleConfigParams() {
+  const show = document.getElementById('configToggle').checked;
+  document.getElementById('tuningRow').style.display = show ? 'flex' : 'none';
+}
+
+function log(msg) {
+  const el = document.getElementById('status');
+  if (el) el.textContent = msg;
+}
+
+window.onload = async function () {
+  document.getElementById('men').value = Array.from({ length: 8 }, (_, i) => `A${i + 1}`).join('\n');
+  document.getElementById('women').value = Array.from({ length: 8 }, (_, i) => `B${i + 1}`).join('\n');
+  document.getElementById('players').value = Array.from({ length: 7 }, (_, i) => `P${i + 1}`).join('\n');
+  applyStaticTranslations();
+  applyModeVisibility();
+
+  if (!supportsFS) {
+    document.getElementById('fsApiControls').style.display = 'none';
+    return;
+  }
+
+  if (location.protocol === 'file:') {
+    setFolderStatusKey('fileProtocolWarning');
+  }
+
+  try {
+    const savedHandle = await idbGet('baseDirHandle');
+    if (savedHandle) {
+      const perm = await savedHandle.queryPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        baseDirHandle = savedHandle;
+        setFolderStatusKey('folderLinked', { name: baseDirHandle.name });
+        await refreshTournamentList();
+      } else {
+        setFolderStatusKey('folderChosenPreviously');
+      }
+    }
+  } catch (e) {
+    console.error("Error retrieving saved folder", e);
+  }
+};
+
+async function pickBaseFolder() {
+  try {
+    baseDirHandle = await window.showDirectoryPicker();
+    await idbSet('baseDirHandle', baseDirHandle);
+    setFolderStatusKey('folderLinked', { name: baseDirHandle.name });
+    await refreshTournamentList();
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    console.error(e);
+    setFolderStatusKey('folderPickerError', { name: e.name, message: e.message });
+    alert(t('alertFolderPickerFail', { name: e.name, message: e.message }));
+  }
+}
+
+async function refreshTournamentList() {
+  const wrap = document.getElementById('existingTournamentsWrap');
+  const select = document.getElementById('existingTournaments');
+  select.innerHTML = `<option value="">${t('newTournamentOption')}</option>`;
+  if (!baseDirHandle) { wrap.style.display = 'none'; return; }
+
+  let found = false;
+  for await (const [name, handle] of baseDirHandle.entries()) {
+    if (handle.kind === 'directory') {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      select.appendChild(opt);
+      found = true;
+    }
+  }
+  wrap.style.display = found ? 'block' : 'none';
+}
+
+async function loadSelectedTournament() {
+  const name = document.getElementById('existingTournaments').value;
+  if (!name) return;
+  document.getElementById('tournamentName').value = name;
+  const data = await loadDataFromStorage();
+  if (data) {
+    applyLoadedData(data);
+  } else {
+    alert(t('alertCouldNotRead'));
+  }
+}
+
+async function getTournamentFolder(create) {
+  if (!baseDirHandle) throw new Error('No base folder selected');
+  const name = sanitizeFolderName(getTournamentName());
+  tournamentDirHandle = await baseDirHandle.getDirectoryHandle(name, { create: !!create });
+  return tournamentDirHandle;
+}
+
+async function loadDataFromStorage() {
+  try {
+    const folder = await getTournamentFolder(false);
+    const fileHandle = await folder.getFileHandle('tournament_data.json', { create: false });
+    const file = await fileHandle.getFile();
+    return JSON.parse(await file.text());
+  } catch (e) {
+    return null;
+  }
+}
+
+function collectData() {
+  return {
+    tournamentMode,
+    tournamentName: getTournamentName(),
+    menListGlobal, womenListGlobal,
+    scheduleMatches, evalTables, totalTargetRounds, roundsCount,
+    playersListGlobal, singleMatches, singleExtraMatches, singleEvalTables,
+    singleExtraCombinedEval, singleExceptions,
+    singleTargetBase, singleTargetFull,
+    numAttempts: parseInt(document.getElementById('numAttemptsInput').value, 10),
+    maxRestarts: parseInt(document.getElementById('maxRestartsInput').value, 10),
+    extraEnabled, extraMatches, extraLeftoverPartnerships, extraMatchesPerPlayer,
+    extraChangedCells, extraCombinedEval, extraPlayerList: Array.from(extraPlayerSet),
+  };
+}
+
+async function saveDataToStorage() {
+  if (!supportsFS || !baseDirHandle) {
+    if (!baseDirHandle) setFolderStatusKey('noFolderLinkedWarning');
+    return;
+  }
+  const data = collectData();
+  try {
+    const folder = await getTournamentFolder(true);
+    const fileHandle = await folder.getFileHandle('tournament_data.json', { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(data, null, 2));
+    await writable.close();
+    setFolderStatusKey('savedTo', { path: `${baseDirHandle.name}/${sanitizeFolderName(getTournamentName())}/tournament_data.json` });
+    await refreshTournamentList();
+  } catch (e) {
+    console.error(e);
+    setFolderStatusKey('saveError', { message: e.message });
+  }
+}
+
+function exportDataFile() {
+  const data = collectData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${sanitizeFolderName(getTournamentName())}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importDataFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      applyLoadedData(data);
+    } catch (err) {
+      alert(t('alertInvalidFile'));
+    }
+  };
+  reader.readAsText(file);
+}
+
+function backfillMatchStatus(arr) {
+  arr.forEach(m => {
+    if (!m.status) {
+      const hasScore = m.scoreA !== '' && m.scoreB !== '' && !isNaN(m.scoreA) && !isNaN(m.scoreB);
+      m.status = hasScore ? 'done' : 'neutral';
+    }
+  });
+  return arr;
+}
+
+function applyLoadedData(data) {
+  tournamentMode = data.tournamentMode || 'two';
+
+  menListGlobal = data.menListGlobal || [];
+  womenListGlobal = data.womenListGlobal || [];
+  scheduleMatches = backfillMatchStatus(data.scheduleMatches || []);
+  evalTables = data.evalTables || null;
+  totalTargetRounds = data.totalTargetRounds || 0;
+  roundsCount = data.roundsCount || 0;
+
+  playersListGlobal = data.playersListGlobal || [];
+  singleMatches = backfillMatchStatus(data.singleMatches || []);
+  singleExtraMatches = backfillMatchStatus(data.singleExtraMatches || []);
+  singleEvalTables = data.singleEvalTables || null;
+  singleExtraCombinedEval = data.singleExtraCombinedEval || null;
+  singleExceptions = data.singleExceptions || [];
+  singleTargetBase = data.singleTargetBase || 0;
+  singleTargetFull = data.singleTargetFull || 0;
+
+  document.getElementById('tournamentName').value = data.tournamentName || '';
+  document.getElementById('men').value = menListGlobal.join('\n');
+  document.getElementById('women').value = womenListGlobal.join('\n');
+  document.getElementById('players').value = playersListGlobal.join('\n');
+  if (data.numAttempts) document.getElementById('numAttemptsInput').value = data.numAttempts;
+  if (data.maxRestarts) document.getElementById('maxRestartsInput').value = data.maxRestarts;
+
+  extraEnabled = data.extraEnabled || false;
+  extraMatches = backfillMatchStatus(data.extraMatches || []);
+  extraLeftoverPartnerships = data.extraLeftoverPartnerships || [];
+  extraChangedCells = data.extraChangedCells || { mmOpp: [], ffOpp: [], mfOpp: [], mfPart: [] };
+  extraCombinedEval = data.extraCombinedEval || null;
+  extraPlayerSet = new Set(data.extraPlayerList || []);
+  extraMatchesPerPlayer = data.extraMatchesPerPlayer || 0;
+  document.getElementById('extraToggle').checked = extraEnabled;
+
+  applyModeVisibility();
+
+  if (tournamentMode === 'one') {
+    if (playersListGlobal.length > 0 && singleMatches.length > 0) {
+      rebuildPlayersSingle();
+      updateStandingsSingle();
+      renderAllSingle();
+      document.getElementById('results').style.display = 'block';
+    }
+  } else {
+    if (scheduleMatches.length > 0) {
+      rebuildPlayers();
+      updateStandings();
+      renderAll();
+      document.getElementById('results').style.display = 'block';
+    }
+  }
+}
+
+function resetTournament() {
+  if (confirm(t('confirmReset'))) {
+    location.reload();
+  }
+}
+
+// ── Schedule generation (wraps the unmodified algorithm above) ─────────
+
+async function generateTournament() {
+  if (tournamentMode === 'one') {
+    await generateTournamentOne();
+  } else {
+    await generateTournamentTwo();
+  }
+}
+
+async function generateTournamentTwo() {
+  const men = document.getElementById('men').value.trim().split('\n').map(s => s.trim()).filter(Boolean);
+  const women = document.getElementById('women').value.trim().split('\n').map(s => s.trim()).filter(Boolean);
+  const numAttempts = parseInt(document.getElementById('numAttemptsInput').value, 10);
+  const maxRestarts = parseInt(document.getElementById('maxRestartsInput').value, 10);
+  const runBtn = document.getElementById('runBtn');
+
+  if (men.length < 2 || women.length < 2) {
+    alert(t('alertMinNames'));
+    return;
+  }
+  if (men.length !== women.length) {
+    alert(t('alertUnequalNames', { a: men.length, b: women.length }));
+    return;
+  }
+  if (!numAttempts || numAttempts < 1) { alert(t('alertInvalidAttempts')); return; }
+  if (!maxRestarts || maxRestarts < 1) { alert(t('alertInvalidRestarts')); return; }
+
+  const N = men.length;
+  document.getElementById('results').style.display = 'none';
+  runBtn.disabled = true;
+
+  try {
+    log(t('statusStarting'));
+    await yieldToUI();
+
+    const matches = await generateBestSchedule(N, numAttempts, log);
+    if (!matches) { log(t('statusNoValidSchedule')); runBtn.disabled = false; return; }
+
+    const rounds = await saveReadableSchedule(N, matches, log, maxRestarts);
+    const scheduled = rounds.flat();
+    const rv = validateRounds(N, rounds);
+    evalTables = createEvaluationTables(N, scheduled);
+
+    menListGlobal = men;
+    womenListGlobal = women;
+    roundsCount = rounds.length;
+    totalTargetRounds = N - 1; // each participant faces every same-category opponent exactly once
+
+    scheduleMatches = [];
+    let matchId = 1;
+    rounds.forEach((rnd, rIdx) => {
+      rnd.forEach(([m1, f1, m2, f2]) => {
+        scheduleMatches.push({ id: matchId++, round: rIdx + 1, m1, f1, m2, f2, scoreA: '', scoreB: '', status: 'neutral' });
+      });
+    });
+
+    computeAdditionalMatches();
+
+    rebuildPlayers();
+    updateStandings();
+
+    log(t('statusDone', { matches: scheduled.length, rounds: rounds.length }) +
+        (rv.allOk ? '' : t('statusValidationIssue')));
+    if (!rv.allOk) console.warn('Round validation issue', rv);
+
+    renderAll();
+    await saveDataToStorage();
+    document.getElementById('results').style.display = 'block';
+  } finally {
+    runBtn.disabled = false;
+  }
+}
+
+async function generateTournamentOne() {
+  const playersInput = document.getElementById('players').value.trim().split('\n').map(s => s.trim()).filter(Boolean);
+  const numAttempts = parseInt(document.getElementById('numAttemptsInput').value, 10);
+  const runBtn = document.getElementById('runBtn');
+
+  if (playersInput.length < 5) { alert(t('alertMinNamesOne')); return; }
+  if (!numAttempts || numAttempts < 1) { alert(t('alertInvalidAttempts')); return; }
+
+  const N = playersInput.length;
+  document.getElementById('results').style.display = 'none';
+  runBtn.disabled = true;
+
+  try {
+    log(t('statusStarting'));
+    await yieldToUI();
+
+    const result = await generateBestScheduleSingle(N, numAttempts, log);
+    if (!result) { log(t('statusNoValidSchedule')); runBtn.disabled = false; return; }
+    const { baseMatches, extraMatches, exceptions } = result;
+
+    playersListGlobal = playersInput;
+    singleExceptions = exceptions;
+
+    // No round/court scheduling here — malematches_v1_1.py emits a flat
+    // match list (BASE, then EXTRA); matches are shuffled only for a nicer
+    // read order, matching that flat design.
+    let matchId = 1;
+    singleMatches = shuffle(baseMatches.slice()).map(([[a, b], [c, d]]) =>
+      ({ id: matchId++, a, b, c, d, scoreA: '', scoreB: '', status: 'neutral' }));
+
+    singleEvalTables = createEvaluationTablesSingle(N, baseMatches);
+
+    singleExtraMatches = [];
+    if (extraMatches.length > 0) {
+      singleExtraMatches = shuffle(extraMatches.slice()).map(([[a, b], [c, d]]) =>
+        ({ id: matchId++, a, b, c, d, scoreA: '', scoreB: '', status: 'neutral', isExtra: true }));
+      singleExtraCombinedEval = createEvaluationTablesSingle(N, baseMatches.concat(extraMatches));
+    } else {
+      singleExtraCombinedEval = null;
+    }
+
+    singleTargetBase = Math.round((4 * baseMatches.length) / N);
+    singleTargetFull = Math.round((4 * (baseMatches.length + extraMatches.length)) / N);
+
+    rebuildPlayersSingle();
+    updateStandingsSingle();
+
+    log(t('statusDoneOne', { matches: singleMatches.length + singleExtraMatches.length }));
+
+    renderAllSingle();
+    await saveDataToStorage();
+    document.getElementById('results').style.display = 'block';
+  } finally {
+    runBtn.disabled = false;
+  }
+}
+
+function rebuildPlayers() {
+  players = {};
+  menListGlobal.forEach(name => players[name] = { gender: 'A', played: 0, wins: 0, pf: 0, ps: 0, next: 0 });
+  womenListGlobal.forEach(name => players[name] = { gender: 'B', played: 0, wins: 0, pf: 0, ps: 0, next: 0 });
+}
+
+function rebuildPlayersSingle() {
+  singlePlayers = {};
+  playersListGlobal.forEach(name => singlePlayers[name] = { played: 0, wins: 0, pf: 0, ps: 0, next: 0 });
+}
+
+// ── Additional matches: fill in each player's one missing partnership ──
+//
+// Step 1: collect every (male, female) pair with no recorded partnership
+//         (mfPart === 0). This is always exactly N pairs, forming a
+//         one-to-one mapping between males and females (each side misses
+//         exactly one partner).
+// Step 2: M = number of missing partnerships.
+//         - If M is even: pair the M missing partnerships with each other,
+//           two per match → M/2 extra matches. Every player ends up in
+//           exactly one extra match.
+//         - If M is odd: a second permutation over EXISTING partnerships
+//           is built (each male/female used exactly once, just like the
+//           missing partnerships are), then each missing partnership is
+//           paired against one item from that second set → M extra
+//           matches. Every player ends up in exactly two extra matches
+//           (their own missing partnership, plus one as a "filler" for
+//           someone else's) — this is what keeps play counts equal.
+// Step 3: every pairing choice — including which second-permutation
+//         partnerships to use when M is odd — respects, in order:
+//           - hard constraint: never push a cell to 3 in "A vs A", "B vs
+//             B", or "A vs B" oppositions
+//           - hard constraint: every player ends up in the same number of
+//             extra matches (guaranteed by construction above)
+//           - very high priority: maximize how many "A vs B" cells move
+//             from 0 to 1
+//           - low priority: minimize how many cells (across all three
+//             opposition matrices) move from 1 to 2
+//
+function computeAdditionalMatches() {
+  extraMatches = [];
+  extraLeftoverPartnerships = [];
+  extraChangedCells = { mmOpp: [], ffOpp: [], mfOpp: [], mfPart: [] };
+  extraCombinedEval = null;
+  extraPlayerSet = new Set();
+  extraMatchesPerPlayer = 0;
+
+  if (!evalTables) return;
+  const N = menListGlobal.length;
+  const mfPart = evalTables.mfPart;
+
+  // Step 1
+  const missing = [];
+  for (let m = 0; m < N; m++) {
+    for (let f = 0; f < N; f++) {
+      if (mfPart[m][f] === 0) missing.push({ m, f });
+    }
+  }
+  const M = missing.length;
+  if (M === 0) return;
+
+  const cloneMat = (mat) => mat.map(row => row.slice());
+
+  // Hard constraint (no cell reaching 3) checked against a working copy of
+  // the matrices that reflects every pairing already committed *within
+  // this attempt* — not just the base schedule — so two extra matches in
+  // the same batch can't stack a cell past 2 without being caught.
+  function canPair(mm, ff, mf, a, b) {
+    return mm[a.m][b.m] !== 2 && ff[a.f][b.f] !== 2 && mf[a.m][b.f] !== 2 && mf[b.m][a.f] !== 2;
+  }
+  // Very high priority: only "A vs B" 0→1 transitions count here.
+  function zeroToOneGain(mf, a, b) {
+    return (mf[a.m][b.f] === 0 ? 1 : 0) + (mf[b.m][a.f] === 0 ? 1 : 0);
+  }
+  // Low priority: 1→2 transitions across all three opposition matrices.
+  function oneToTwoPenalty(mm, ff, mf, a, b) {
+    return (mm[a.m][b.m] === 1 ? 1 : 0) + (ff[a.f][b.f] === 1 ? 1 : 0) +
+           (mf[a.m][b.f] === 1 ? 1 : 0) + (mf[b.m][a.f] === 1 ? 1 : 0);
+  }
+  function applyPair(mm, ff, mf, a, b) {
+    mm[a.m][b.m] += 1; mm[b.m][a.m] += 1;
+    ff[a.f][b.f] += 1; ff[b.f][a.f] += 1;
+    mf[a.m][b.f] += 1; mf[b.m][a.f] += 1;
+  }
+  function better(a, b) { // is a strictly better than b?
+    if (!b) return true;
+    if (a.matchedCount !== b.matchedCount) return a.matchedCount > b.matchedCount;
+    if (a.zeroToOne !== b.zeroToOne) return a.zeroToOne > b.zeroToOne;
+    return a.oneToTwo < b.oneToTwo;
+  }
+
+  const ATTEMPTS = 300;
+  let chosenPairs = []; // [ [partnershipA, partnershipB], ... ]
+  let leftover = [];
+
+  if (M % 2 === 0) {
+    let best = null;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const mm = cloneMat(evalTables.mmOpp), ff = cloneMat(evalTables.ffOpp), mf = cloneMat(evalTables.mfOpp);
+      const order = shuffle(range(missing.length));
+      const used = new Array(missing.length).fill(false);
+      const pairs = [];
+      let zeroToOne = 0, oneToTwo = 0;
+      for (const i of order) {
+        if (used[i]) continue;
+        let bestJ = -1, bestG = -1, bestP = Infinity;
+        for (let j = 0; j < missing.length; j++) {
+          if (j === i || used[j]) continue;
+          const a = missing[i], b = missing[j];
+          if (!canPair(mm, ff, mf, a, b)) continue;
+          const g = zeroToOneGain(mf, a, b), p = oneToTwoPenalty(mm, ff, mf, a, b);
+          if (g > bestG || (g === bestG && p < bestP)) { bestG = g; bestP = p; bestJ = j; }
+        }
+        if (bestJ !== -1) {
+          used[i] = true; used[bestJ] = true;
+          applyPair(mm, ff, mf, missing[i], missing[bestJ]);
+          pairs.push([i, bestJ]); zeroToOne += bestG; oneToTwo += bestP;
+        }
+      }
+      const lo = []; used.forEach((u, idx) => { if (!u) lo.push(idx); });
+      const result = { pairs, zeroToOne, oneToTwo, leftover: lo, matchedCount: pairs.length };
+      if (better(result, best)) best = result;
+    }
+    chosenPairs = best.pairs.map(([i, j]) => [missing[i], missing[j]]);
+    best.leftover.forEach(i => leftover.push(missing[i])); // should be empty
+    extraMatchesPerPlayer = 1;
+  } else {
+    // Build a second permutation over EXISTING partnerships (each male and
+    // each female used exactly once), so every player gets exactly one
+    // "filler" extra match in addition to their own missing partnership.
+    function generateSigma() {
+      for (let retry = 0; retry < 25; retry++) {
+        const availableF = new Set(range(N));
+        const sigma = new Array(N).fill(-1);
+        const maleOrder = shuffle(range(N));
+        let ok = true;
+        for (const m of maleOrder) {
+          const cands = [];
+          for (const f of availableF) if (mfPart[m][f] === 1) cands.push(f);
+          if (cands.length === 0) { ok = false; break; }
+          const chosen = cands[Math.floor(Math.random() * cands.length)];
+          sigma[m] = chosen; availableF.delete(chosen);
+        }
+        if (ok) return sigma;
+      }
+      return null;
+    }
+
+    let best = null;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const sigma = generateSigma();
+      if (!sigma) continue;
+      const additional = range(N).map(m => ({ m, f: sigma[m] }));
+
+      const mm = cloneMat(evalTables.mmOpp), ff = cloneMat(evalTables.ffOpp), mf = cloneMat(evalTables.mfOpp);
+      const order = shuffle(range(missing.length));
+      const usedAdd = new Array(additional.length).fill(false);
+      const pairs = [];
+      let zeroToOne = 0, oneToTwo = 0;
+      for (const i of order) {
+        const a = missing[i];
+        let bestJ = -1, bestG = -1, bestP = Infinity;
+        for (let j = 0; j < additional.length; j++) {
+          if (usedAdd[j]) continue;
+          const b = additional[j];
+          if (b.m === a.m || b.f === a.f) continue; // a match needs two distinct people per side
+          if (!canPair(mm, ff, mf, a, b)) continue;
+          const g = zeroToOneGain(mf, a, b), p = oneToTwoPenalty(mm, ff, mf, a, b);
+          if (g > bestG || (g === bestG && p < bestP)) { bestG = g; bestP = p; bestJ = j; }
+        }
+        if (bestJ !== -1) {
+          usedAdd[bestJ] = true;
+          applyPair(mm, ff, mf, a, additional[bestJ]);
+          pairs.push([i, bestJ]); zeroToOne += bestG; oneToTwo += bestP;
+        }
+      }
+      const matchedI = new Set(pairs.map(([i]) => i));
+      const lo = []; missing.forEach((_, idx) => { if (!matchedI.has(idx)) lo.push(idx); });
+      const result = { pairs, zeroToOne, oneToTwo, leftover: lo, matchedCount: pairs.length, additional };
+      if (better(result, best)) best = result;
+    }
+    if (best) {
+      chosenPairs = best.pairs.map(([i, j]) => [missing[i], best.additional[j]]);
+      best.leftover.forEach(i => leftover.push(missing[i]));
+    } else {
+      leftover = missing.slice(); // total failure fallback (should essentially never happen)
+    }
+    extraMatchesPerPlayer = 2;
+  }
+
+  extraLeftoverPartnerships = leftover;
+
+  // Build extra match objects + a combined (base + extra) evaluation snapshot
+  const combined = {
+    mmOpp: evalTables.mmOpp.map(row => row.slice()),
+    ffOpp: evalTables.ffOpp.map(row => row.slice()),
+    mfOpp: evalTables.mfOpp.map(row => row.slice()),
+    mfPart: evalTables.mfPart.map(row => row.slice()),
+  };
+  let matchId = (scheduleMatches[scheduleMatches.length - 1]?.id || 0) + 1;
+  const isOddCase = M % 2 !== 0;
+
+  chosenPairs.forEach(([a, b]) => {
+    extraMatches.push({ id: matchId++, m1: a.m, f1: a.f, m2: b.m, f2: b.f, scoreA: '', scoreB: '', status: 'neutral', isExtra: true, isRepeat: isOddCase });
+
+    combined.mmOpp[a.m][b.m] += 1; combined.mmOpp[b.m][a.m] += 1;
+    combined.ffOpp[a.f][b.f] += 1; combined.ffOpp[b.f][a.f] += 1;
+    combined.mfOpp[a.m][b.f] += 1; combined.mfOpp[b.m][a.f] += 1;
+    combined.mfPart[a.m][a.f] += 1; combined.mfPart[b.m][b.f] += 1;
+
+    extraChangedCells.mmOpp.push(`${a.m},${b.m}`, `${b.m},${a.m}`);
+    extraChangedCells.ffOpp.push(`${a.f},${b.f}`, `${b.f},${a.f}`);
+    extraChangedCells.mfOpp.push(`${a.m},${b.f}`, `${b.m},${a.f}`);
+    extraChangedCells.mfPart.push(`${a.m},${a.f}`, `${b.m},${b.f}`);
+
+    extraPlayerSet.add(menListGlobal[a.m]); extraPlayerSet.add(womenListGlobal[a.f]);
+    extraPlayerSet.add(menListGlobal[b.m]); extraPlayerSet.add(womenListGlobal[b.f]);
+  });
+
+  const offDiagMax = (mat) => { let mx = 0; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) mx = Math.max(mx, mat[i][j]); return mx; };
+  const flatMax = (mat) => Math.max(...mat.map(row => Math.max(...row)));
+  extraCombinedEval = {
+    ...combined,
+    maxMM: offDiagMax(combined.mmOpp),
+    maxFF: offDiagMax(combined.ffOpp),
+    maxPart: flatMax(combined.mfPart),
+    maxOpp: flatMax(combined.mfOpp),
+  };
+}
+
+function onExtraToggle() {
+  extraEnabled = document.getElementById('extraToggle').checked;
+  if (tournamentMode === 'one') {
+    if (singleMatches.length > 0) {
+      updateStandingsSingle();
+      renderSummaryBadgeSingle();
+      renderSummaryStatsSingle();
+      renderRoundsSingle();
+      saveDataToStorage();
+    }
+  } else {
+    if (scheduleMatches.length > 0) {
+      updateStandings();
+      renderSummaryBadge();
+      renderSummaryStats();
+      renderRounds();
+      saveDataToStorage();
+    }
+  }
+}
+
+// ── Rendering ────────────────────────────────────────────────────────────
+
+function renderAll() {
+  updateStandings(); // computes played/next counts + renders standings tables + heatmaps
+  renderSummaryBadge();
+  renderSummaryStats();
+  renderRounds(); // depends on played/next counts above, for the priority column
+}
+
+function renderSummaryBadge() {
+  const n = menListGlobal.length;
+  const totalMatches = scheduleMatches.length;
+  let html =
+    t('badgeIntro', { n }) + '<br>' +
+    t('badgeRounds', { rounds: roundsCount, matches: totalMatches }) + '<br>' +
+    t('badgeIndividual', { target: totalTargetRounds }) + '<br>' +
+    t('badgePartners') + '<br>' +
+    t('badgeAlgorithm');
+  if (extraEnabled && extraMatches.length > 0) {
+    html += '<br>' + `<span style="color:var(--extra);">${t('badgeExtra', { count: extraMatches.length })}</span>`;
+  }
+  document.getElementById('summaryBadge').innerHTML = html;
+}
+
+function renderSummaryStats() {
+  const base = evalTables;
+  const ev = (extraEnabled && extraCombinedEval) ? extraCombinedEval : base;
+  const changed = (key) => extraEnabled && extraCombinedEval && extraCombinedEval[key] !== base[key];
+  const summary = document.getElementById('summary');
+  summary.innerHTML = '';
+  summary.appendChild(statCard(t('statMaxAA'), ev.maxMM, changed('maxMM') ? 'extra-changed' : (ev.maxMM === 1 ? 'ok' : 'warn')));
+  summary.appendChild(statCard(t('statMaxBB'), ev.maxFF, changed('maxFF') ? 'extra-changed' : (ev.maxFF === 1 ? 'ok' : 'warn')));
+  summary.appendChild(statCard(t('statMaxPartnership'), ev.maxPart, changed('maxPart') ? 'extra-changed' : (ev.maxPart <= 1 ? 'ok' : 'warn')));
+  summary.appendChild(statCard(t('statMaxCross'), ev.maxOpp, changed('maxOpp') ? 'extra-changed' : ''));
+}
+
+function statCard(label, value, cls = '') {
+  const div = document.createElement('div');
+  div.className = 'stat ' + cls;
+  div.innerHTML = `<div class="v">${value}</div><div class="k">${label}</div>`;
+  return div;
+}
+
+// ── Match status (done / ongoing / next) — shared by both modes ────────
+
+function matchPlayerNames(m, isSingle) {
+  return isSingle
+    ? [playersListGlobal[m.a], playersListGlobal[m.b], playersListGlobal[m.c], playersListGlobal[m.d]]
+    : [menListGlobal[m.m1], womenListGlobal[m.f1], menListGlobal[m.m2], womenListGlobal[m.f2]];
+}
+
+function teamsHTML(m, isSingle, extraBadge) {
+  const [n1, n2, n3, n4] = matchPlayerNames(m, isSingle);
+  const pname = (slot, name) => `<span class="pname" id="pname_${m.id}_${slot}">${name}</span>`;
+  return `<span class="teams">` +
+    `<b>${pname(1, n1)} + ${pname(2, n2)}</b> <span class="vs">vs</span> <b>${pname(3, n3)} + ${pname(4, n4)}</b>` +
+    (extraBadge ? `<span class="extra-badge">${t('extraBadgeLabel')}</span>` : '') +
+    `</span>`;
+}
+
+// Cross-schedule player highlighting: a player who appears in any visible
+// ongoing/next match gets that color on their name in every OTHER match
+// that isn't itself done — propagated across the whole schedule, not just
+// within their own row. Recomputed whenever any match's status changes.
+
+function computeActivePlayerStatuses(isSingle) {
+  const matches = isSingle
+    ? singleMatches.concat(extraEnabled ? singleExtraMatches : [])
+    : scheduleMatches.concat(extraEnabled ? extraMatches : []);
+  const map = {};
+  matches.forEach(m => {
+    const status = m.status || 'neutral';
+    if (status !== 'ongoing' && status !== 'next') return;
+    matchPlayerNames(m, isSingle).forEach(name => {
+      if (status === 'ongoing') map[name] = 'ongoing';
+      else if (map[name] !== 'ongoing') map[name] = 'next';
+    });
+  });
+  return map;
+}
+
+function refreshPlayerColors(isSingle) {
+  const activeMap = computeActivePlayerStatuses(isSingle);
+  const matches = isSingle
+    ? singleMatches.concat(extraEnabled ? singleExtraMatches : [])
+    : scheduleMatches.concat(extraEnabled ? extraMatches : []);
+
+  matches.forEach(m => {
+    const status = m.status || 'neutral';
+    const names = matchPlayerNames(m, isSingle);
+    names.forEach((name, i) => {
+      const span = document.getElementById(`pname_${m.id}_${i + 1}`);
+      if (!span) return;
+      if (status === 'done') { span.style.color = ''; return; }
+      const active = activeMap[name];
+      if (active === 'ongoing') span.style.color = 'var(--red)';
+      else if (active === 'next') span.style.color = 'var(--green)';
+      else span.style.color = '';
+    });
+  });
+}
+
+// Priority column: for a NEUTRAL match, how urgently its players need to
+// play — the sum, over its players, of |their category's most-played
+// count − their own effective count|, where "effective count" is played
+// matches plus their own "+N" (queued 'next') matches. Higher = the
+// players in this match are more out of step with the busiest player in
+// their category and could use scheduling sooner.
+
+function categoryMaxPlayed(isSingle) {
+  if (isSingle) {
+    let max = 0;
+    for (const p in singlePlayers) max = Math.max(max, singlePlayers[p].played + (singlePlayers[p].next || 0));
+    return { all: max };
+  }
+  let maxA = 0, maxB = 0;
+  for (const p in players) {
+    const eff = players[p].played + (players[p].next || 0);
+    if (players[p].gender === 'A') maxA = Math.max(maxA, eff);
+    else maxB = Math.max(maxB, eff);
+  }
+  return { A: maxA, B: maxB };
+}
+
+function computeMatchPriority(m, isSingle, maxes) {
+  const names = matchPlayerNames(m, isSingle);
+  let sum = 0;
+  names.forEach((name, i) => {
+    if (isSingle) {
+      const eff = singlePlayers[name].played + (singlePlayers[name].next || 0);
+      sum += Math.abs(maxes.all - eff);
+    } else {
+      const isMale = i % 2 === 0; // matchPlayerNames order: [man1, woman1, man2, woman2]
+      const max = isMale ? maxes.A : maxes.B;
+      const eff = players[name].played + (players[name].next || 0);
+      sum += Math.abs(max - eff);
+    }
+  });
+  return sum;
+}
+
+function priorityCellHTML(m, isSingle, maxes) {
+  const status = m.status || 'neutral';
+  const value = status === 'neutral' ? computeMatchPriority(m, isSingle, maxes) : '';
+  return `<span class="priority-value" id="priority_${m.id}" title="${t('priorityColumnTooltip')}">${value}</span>`;
+}
+
+function refreshPriorityValues(isSingle) {
+  const maxes = categoryMaxPlayed(isSingle);
+  const matches = isSingle
+    ? singleMatches.concat(extraEnabled ? singleExtraMatches : [])
+    : scheduleMatches.concat(extraEnabled ? extraMatches : []);
+  matches.forEach(m => {
+    const el = document.getElementById(`priority_${m.id}`);
+    if (!el) return;
+    const status = m.status || 'neutral';
+    el.textContent = status === 'neutral' ? computeMatchPriority(m, isSingle, maxes) : '';
+  });
+}
+
+function statusSwitchHTML(m, isSingle) {
+  const s = m.status || 'neutral';
+  const dot = (st) => `<button type="button" class="status-dot ${st} ${s === st ? 'active' : ''}" title="${t('statusLabel' + st.charAt(0).toUpperCase() + st.slice(1))}" onclick="setMatchStatus(${m.id}, '${st}', ${isSingle})"></button>`;
+  return `<span class="status-switch" id="statusSwitch_${m.id}">${dot('neutral')}${dot('next')}${dot('ongoing')}${dot('done')}</span>`;
+}
+
+function applyRowStatusUI(id, status) {
+  const row = document.getElementById(`row_${id}`);
+  if (row) {
+    row.classList.remove('status-neutral', 'status-done', 'status-ongoing', 'status-next');
+    row.classList.add('status-' + status);
+  }
+  const sw = document.getElementById(`statusSwitch_${id}`);
+  if (sw) {
+    sw.querySelectorAll('.status-dot').forEach(btn => {
+      btn.classList.toggle('active',
+        (status === 'neutral' && btn.classList.contains('neutral')) ||
+        (status === 'done' && btn.classList.contains('done')) ||
+        (status === 'ongoing' && btn.classList.contains('ongoing')) ||
+        (status === 'next' && btn.classList.contains('next')));
+    });
+  }
+}
+
+function findMatchById(id, isSingle) {
+  const arrs = isSingle ? [singleMatches, singleExtraMatches] : [scheduleMatches, extraMatches];
+  for (const arr of arrs) {
+    const m = arr.find(x => x.id === id);
+    if (m) return m;
+  }
+  return null;
+}
+
+function setMatchStatus(id, status, isSingle) {
+  const m = findMatchById(id, isSingle);
+  if (!m) return;
+  m.status = status;
+  applyRowStatusUI(id, status);
+  refreshPlayerColors(isSingle);
+  saveDataToStorage();
+  if (isSingle) updateStandingsSingle(); else updateStandings();
+  refreshPriorityValues(isSingle);
+}
+
+function renderRounds() {
+  const container = document.getElementById('rounds');
+  container.innerHTML = '';
+  const maxes = categoryMaxPlayed(false);
+
+  scheduleMatches.forEach(m => {
+    const row = document.createElement('div');
+    row.id = `row_${m.id}`;
+    row.className = `match-row status-${m.status || 'neutral'}`;
+    row.innerHTML = `
+      <span class="id">${m.id}</span>
+      ${teamsHTML(m, false, false)}
+      ${priorityCellHTML(m, false, maxes)}
+      <span class="score-inputs">
+        <input type="number" class="score-input" id="scoreA_${m.id}" value="${m.scoreA}" oninput="saveScore(${m.id})">
+        <span>–</span>
+        <input type="number" class="score-input" id="scoreB_${m.id}" value="${m.scoreB}" oninput="saveScore(${m.id})">
+      </span>
+      ${statusSwitchHTML(m, false)}`;
+    container.appendChild(row);
+  });
+
+  if (extraEnabled && extraMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'extra-section-title';
+    title.textContent = t('extraSectionTitle');
+    container.appendChild(title);
+
+    const repeatCount = extraMatches.filter(m => m.isRepeat).length;
+    if (repeatCount > 0) {
+      const note = document.createElement('div');
+      note.className = 'extra-note';
+      note.textContent = t('extraRepeatNote', { count: repeatCount });
+      container.appendChild(note);
+    }
+    if (extraLeftoverPartnerships.length > 0) {
+      const note = document.createElement('div');
+      note.className = 'extra-note';
+      note.textContent = t('extraLeftoverNote', { count: extraLeftoverPartnerships.length });
+      container.appendChild(note);
+    }
+
+    extraMatches.forEach(m => {
+      const row = document.createElement('div');
+      row.id = `row_${m.id}`;
+      row.className = `match-row extra status-${m.status || 'neutral'}`;
+      row.innerHTML = `
+        <span class="id">${m.id}</span>
+        ${teamsHTML(m, false, true)}
+        ${priorityCellHTML(m, false, maxes)}
+        <span class="score-inputs">
+          <input type="number" class="score-input" id="scoreA_${m.id}" value="${m.scoreA}" oninput="saveScore(${m.id})">
+          <span>–</span>
+          <input type="number" class="score-input" id="scoreB_${m.id}" value="${m.scoreB}" oninput="saveScore(${m.id})">
+        </span>
+        ${statusSwitchHTML(m, false)}`;
+      container.appendChild(row);
+    });
+  } else if (extraEnabled && extraMatches.length === 0) {
+    const note = document.createElement('div');
+    note.className = 'extra-note';
+    note.textContent = t('extraNoneFeasible');
+    container.appendChild(note);
+  }
+
+  refreshPlayerColors(false);
+  refreshPriorityValues(false);
+}
+
+function saveScore(id) {
+  const m = scheduleMatches.find(x => x.id === id) || extraMatches.find(x => x.id === id);
+  if (!m) return;
+  const valA = document.getElementById(`scoreA_${id}`).value;
+  const valB = document.getElementById(`scoreB_${id}`).value;
+  m.scoreA = valA !== '' ? parseInt(valA) : '';
+  m.scoreB = valB !== '' ? parseInt(valB) : '';
+  if (m.scoreA !== '' && m.scoreB !== '' && !isNaN(m.scoreA) && !isNaN(m.scoreB) && m.status !== 'done') {
+    m.status = 'done';
+    applyRowStatusUI(id, 'done');
+    refreshPlayerColors(false);
+  }
+  saveDataToStorage();
+  updateStandings();
+  refreshPriorityValues(false);
+}
+
+// ── Rendering (single-category) ─────────────────────────────────────────
+
+function renderAllSingle() {
+  updateStandingsSingle(); // computes played/next counts + renders standings table + heatmaps
+  renderSummaryBadgeSingle();
+  renderSummaryStatsSingle();
+  renderRoundsSingle(); // depends on played/next counts above, for the priority column
+}
+
+function renderSummaryBadgeSingle() {
+  const n = playersListGlobal.length;
+  const totalMatches = singleMatches.length;
+  let html =
+    t('badgeIntroOne', { n }) + '<br>' +
+    t('badgeMatchesOne', { matches: totalMatches }) + '<br>' +
+    t('badgeIndividualOne', { target: singleTargetBase }) + '<br>' +
+    t('badgePartnersOne') + '<br>' +
+    t('badgeAlgorithmOne');
+  if (extraEnabled && singleExtraMatches.length > 0) {
+    html += '<br>' + `<span style="color:var(--extra);">${t('badgeExtraOne', { count: singleExtraMatches.length, target: singleTargetFull })}</span>`;
+  }
+  document.getElementById('summaryBadge').innerHTML = html;
+}
+
+function renderSummaryStatsSingle() {
+  const base = singleEvalTables;
+  const ev = (extraEnabled && singleExtraCombinedEval) ? singleExtraCombinedEval : base;
+  const changed = (key) => extraEnabled && singleExtraCombinedEval && singleExtraCombinedEval[key] !== base[key];
+  const partTarget = extraEnabled ? 2 : 1;
+  const summary = document.getElementById('summary');
+  summary.innerHTML = '';
+  summary.appendChild(statCard(t('statMaxPartnershipOne'), ev.maxPart, changed('maxPart') ? 'extra-changed' : (ev.maxPart <= partTarget ? 'ok' : 'warn')));
+  summary.appendChild(statCard(t('statMaxOppositionOne'), ev.maxOpp, changed('maxOpp') ? 'extra-changed' : ''));
+}
+
+function renderRoundsSingle() {
+  const container = document.getElementById('rounds');
+  container.innerHTML = '';
+  const maxes = categoryMaxPlayed(true);
+
+  const rowFor = (m, extra) => {
+    const row = document.createElement('div');
+    row.id = `row_${m.id}`;
+    row.className = `match-row status-${m.status || 'neutral'}` + (extra ? ' extra' : '');
+    row.innerHTML = `
+      <span class="id">${m.id}</span>
+      ${teamsHTML(m, true, extra)}
+      ${priorityCellHTML(m, true, maxes)}
+      <span class="score-inputs">
+        <input type="number" class="score-input" id="scoreA_${m.id}" value="${m.scoreA}" oninput="saveScoreSingle(${m.id})">
+        <span>–</span>
+        <input type="number" class="score-input" id="scoreB_${m.id}" value="${m.scoreB}" oninput="saveScoreSingle(${m.id})">
+      </span>
+      ${statusSwitchHTML(m, true)}`;
+    return row;
+  };
+
+  singleMatches.forEach(m => container.appendChild(rowFor(m, false)));
+
+  if (extraEnabled && singleExtraMatches.length > 0) {
+    const title = document.createElement('div');
+    title.className = 'extra-section-title';
+    title.textContent = t('extraSectionTitleOne');
+    container.appendChild(title);
+
+    if (singleExceptions.length > 0) {
+      const note = document.createElement('div');
+      note.className = 'extra-note';
+      const pairs = singleExceptions.map(([i, j]) => `${playersListGlobal[i]} + ${playersListGlobal[j]}`).join(', ');
+      note.textContent = t('extraExceptionNoteOne', { pairs });
+      container.appendChild(note);
+    }
+
+    singleExtraMatches.forEach(m => container.appendChild(rowFor(m, true)));
+  } else if (extraEnabled && singleExtraMatches.length === 0) {
+    const note = document.createElement('div');
+    note.className = 'extra-note';
+    note.textContent = t('extraNoneApplicableOne');
+    container.appendChild(note);
+  }
+
+  refreshPlayerColors(true);
+  refreshPriorityValues(true);
+}
+
+function saveScoreSingle(id) {
+  const m = singleMatches.find(x => x.id === id) || singleExtraMatches.find(x => x.id === id);
+  if (!m) return;
+  const valA = document.getElementById(`scoreA_${id}`).value;
+  const valB = document.getElementById(`scoreB_${id}`).value;
+  m.scoreA = valA !== '' ? parseInt(valA) : '';
+  m.scoreB = valB !== '' ? parseInt(valB) : '';
+  if (m.scoreA !== '' && m.scoreB !== '' && !isNaN(m.scoreA) && !isNaN(m.scoreB) && m.status !== 'done') {
+    m.status = 'done';
+    applyRowStatusUI(id, 'done');
+    refreshPlayerColors(true);
+  }
+  saveDataToStorage();
+  updateStandingsSingle();
+  refreshPriorityValues(true);
+}
+
+function updateStandingsSingle() {
+  for (const p in singlePlayers) { singlePlayers[p].played = 0; singlePlayers[p].wins = 0; singlePlayers[p].pf = 0; singlePlayers[p].ps = 0; singlePlayers[p].next = 0; }
+
+  const matchesForStandings = extraEnabled ? singleMatches.concat(singleExtraMatches) : singleMatches;
+
+  matchesForStandings.forEach(m => {
+    const status = m.status || 'neutral';
+    const teamA = [playersListGlobal[m.a], playersListGlobal[m.b]];
+    const teamB = [playersListGlobal[m.c], playersListGlobal[m.d]];
+    const hasScore = m.scoreA !== '' && m.scoreB !== '' && !isNaN(m.scoreA) && !isNaN(m.scoreB);
+
+    if (status === 'done' || status === 'ongoing') {
+      teamA.forEach(p => { singlePlayers[p].played += 1; });
+      teamB.forEach(p => { singlePlayers[p].played += 1; });
+    } else if (status === 'next') {
+      teamA.forEach(p => { singlePlayers[p].next += 1; });
+      teamB.forEach(p => { singlePlayers[p].next += 1; });
+    }
+    // status === 'neutral': contributes nothing to played or next.
+
+    if (hasScore) {
+      const sA = m.scoreA, sB = m.scoreB;
+      teamA.forEach(p => { singlePlayers[p].pf += sA; singlePlayers[p].ps += sB; if (sA > sB) singlePlayers[p].wins += 1; });
+      teamB.forEach(p => { singlePlayers[p].pf += sB; singlePlayers[p].ps += sA; if (sB > sA) singlePlayers[p].wins += 1; });
+    }
+  });
+
+  const list = Object.keys(singlePlayers)
+    .map(name => ({ name, ...singlePlayers[name], diff: singlePlayers[name].pf - singlePlayers[name].ps }))
+    .sort((a, b) => b.wins - a.wins || b.diff - a.diff || b.pf - a.pf);
+
+  renderStandingsTableSingle(list, 'standingsSingleBody');
+  renderHeatmapsSingle();
+}
+
+function renderStandingsTableSingle(list, bodyId) {
+  const tbody = document.getElementById(bodyId);
+  tbody.innerHTML = '';
+  const target = extraEnabled ? singleTargetFull : singleTargetBase;
+  list.forEach((p, idx) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td><b>${idx + 1}</b></td>
+      <td>${p.name}</td>
+      <td>${p.played}${p.next ? ` <span class="next-badge">+${p.next}</span>` : ''} / ${target}</td>
+      <td>${p.wins}</td>
+      <td>${p.pf}</td>
+      <td>${p.ps}</td>
+      <td>${p.diff > 0 ? '+' + p.diff : p.diff}</td>`;
+    tbody.appendChild(row);
+  });
+}
+
+function renderHeatmapsSingle() {
+  if (!singleEvalTables) return;
+  const names = playersListGlobal;
+  const useExtra = extraEnabled && singleExtraCombinedEval;
+  const ev = useExtra ? singleExtraCombinedEval : singleEvalTables;
+
+  const partC = document.getElementById('matrixPartnerContainerOne'); partC.innerHTML = '';
+  const oppC = document.getElementById('matrixOppContainerOne'); oppC.innerHTML = '';
+
+  renderHeatmapNamed(partC, ev.part, names, names, null);
+  renderHeatmapNamed(oppC, ev.opp, names, names, null);
+}
+
+function updateStandings() {
+  for (const p in players) { players[p].played = 0; players[p].wins = 0; players[p].pf = 0; players[p].ps = 0; players[p].next = 0; }
+
+  const matchesForStandings = extraEnabled ? scheduleMatches.concat(extraMatches) : scheduleMatches;
+
+  matchesForStandings.forEach(m => {
+    const status = m.status || 'neutral';
+    const teamA = [menListGlobal[m.m1], womenListGlobal[m.f1]];
+    const teamB = [menListGlobal[m.m2], womenListGlobal[m.f2]];
+    const hasScore = m.scoreA !== '' && m.scoreB !== '' && !isNaN(m.scoreA) && !isNaN(m.scoreB);
+
+    if (status === 'done' || status === 'ongoing') {
+      teamA.forEach(p => { players[p].played += 1; });
+      teamB.forEach(p => { players[p].played += 1; });
+    } else if (status === 'next') {
+      teamA.forEach(p => { players[p].next += 1; });
+      teamB.forEach(p => { players[p].next += 1; });
+    }
+    // status === 'neutral': contributes nothing to played or next.
+
+    if (hasScore) {
+      const sA = m.scoreA, sB = m.scoreB;
+      teamA.forEach(p => {
+        players[p].pf += sA; players[p].ps += sB;
+        if (sA > sB) players[p].wins += 1;
+      });
+      teamB.forEach(p => {
+        players[p].pf += sB; players[p].ps += sA;
+        if (sB > sA) players[p].wins += 1;
+      });
+    }
+  });
+
+  const buildList = (gender) => Object.keys(players)
+    .filter(name => players[name].gender === gender)
+    .map(name => ({ name, ...players[name], diff: players[name].pf - players[name].ps }))
+    .sort((a, b) => b.wins - a.wins || b.diff - a.diff || b.pf - a.pf);
+
+  renderStandingsTable(buildList('A'), 'standingsMenBody');
+  renderStandingsTable(buildList('B'), 'standingsWomenBody');
+
+  renderHeatmaps();
+}
+
+function renderStandingsTable(list, bodyId) {
+  const tbody = document.getElementById(bodyId);
+  tbody.innerHTML = '';
+  list.forEach((p, idx) => {
+    const hasExtra = extraEnabled && extraPlayerSet.has(p.name);
+    const target = totalTargetRounds + (hasExtra ? extraMatchesPerPlayer : 0);
+    const row = document.createElement('tr');
+    if (hasExtra) row.className = 'standings-extra';
+    row.innerHTML = `
+      <td><b>${idx + 1}</b></td>
+      <td>${p.name}</td>
+      <td>${p.played}${p.next ? ` <span class="next-badge">+${p.next}</span>` : ''} / ${target}</td>
+      <td>${p.wins}</td>
+      <td>${p.pf}</td>
+      <td>${p.ps}</td>
+      <td>${p.diff > 0 ? '+' + p.diff : p.diff}</td>`;
+    tbody.appendChild(row);
+  });
+}
+
+// ── Heatmaps (same color logic as before, labeled with real names) ─────
+
+const YLORRD = ["#ffffcc","#ffeda0","#fed976","#feb24c","#fd8d3c","#fc4e2a","#e31a1c","#bd0026","#800026"];
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function colorFor(t) {
+  if (t <= 0) return "#fff8f0";
+  const stops = YLORRD.map(hexToRgb);
+  const scaled = t * (stops.length - 1);
+  const i = Math.min(Math.floor(scaled), stops.length - 2);
+  const frac = scaled - i;
+  const [r1, g1, b1] = stops[i];
+  const [r2, g2, b2] = stops[i + 1];
+  const r = Math.round(lerp(r1, r2, frac));
+  const g = Math.round(lerp(g1, g2, frac));
+  const b = Math.round(lerp(b1, b2, frac));
+  return `rgb(${r},${g},${b})`;
+}
+
+function renderHeatmapNamed(container, matrix, rowLabels, colLabels, changedSet) {
+  const maxVal = Math.max(1, ...matrix.map(row => Math.max(...row)));
+
+  const panel = document.createElement('div');
+  panel.className = 'heatmap-panel';
+
+  const table = document.createElement('table');
+  table.className = 'heat';
+
+  const headRow = document.createElement('tr');
+  headRow.appendChild(document.createElement('th'));
+  colLabels.forEach(label => {
+    const th = document.createElement('th');
+    th.className = 'col';
+    th.textContent = label;
+    headRow.appendChild(th);
+  });
+  table.appendChild(headRow);
+
+  rowLabels.forEach((rLabel, i) => {
+    const tr = document.createElement('tr');
+    const rowTh = document.createElement('th');
+    rowTh.className = 'row';
+    rowTh.textContent = rLabel;
+    tr.appendChild(rowTh);
+    colLabels.forEach((_, j) => {
+      const td = document.createElement('td');
+      const val = matrix[i][j];
+      td.textContent = val;
+      td.style.background = colorFor(val / maxVal);
+      if (changedSet && changedSet.has(`${i},${j}`)) td.classList.add('cell-changed');
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  });
+
+  panel.appendChild(table);
+  container.appendChild(panel);
+}
+
+function renderHeatmaps() {
+  if (!evalTables) return;
+  const men = menListGlobal, women = womenListGlobal;
+  const useExtra = extraEnabled && extraCombinedEval;
+  const ev = useExtra ? extraCombinedEval : evalTables;
+  const changed = useExtra
+    ? {
+        mfPart: new Set(extraChangedCells.mfPart), mmOpp: new Set(extraChangedCells.mmOpp),
+        ffOpp: new Set(extraChangedCells.ffOpp), mfOpp: new Set(extraChangedCells.mfOpp),
+      }
+    : { mfPart: null, mmOpp: null, ffOpp: null, mfOpp: null };
+
+  const partnerC = document.getElementById('matrixPartnerContainer'); partnerC.innerHTML = '';
+  const mmC = document.getElementById('matrixOppMMContainer'); mmC.innerHTML = '';
+  const wwC = document.getElementById('matrixOppWWContainer'); wwC.innerHTML = '';
+  const mwC = document.getElementById('matrixOppMWContainer'); mwC.innerHTML = '';
+
+  renderHeatmapNamed(partnerC, ev.mfPart, men, women, changed.mfPart);
+  renderHeatmapNamed(mmC, ev.mmOpp, men, men, changed.mmOpp);
+  renderHeatmapNamed(wwC, ev.ffOpp, women, women, changed.ffOpp);
+  renderHeatmapNamed(mwC, ev.mfOpp, men, women, changed.mfOpp);
+}
+
+</script>
+</body>
+</html>

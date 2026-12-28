@@ -1,430 +1,370 @@
-# Mixed Beach Volleyball Tournament Tools
+# Beach Volleyball Scheduler
 
-> **Three Python scripts for generating, assigning, and printing a fair 2v2 mixed beach volleyball tournament.**
+A single, self-contained web page (`index.html`) that builds a **fair 2-vs-2 round-robin schedule** for a
+beach volleyball tournament, then runs the tournament day with you: live match status, scores, individual
+standings and heatmaps that show the schedule is balanced.
 
----
+- **No install, no server, no internet.** It is one HTML file with plain JavaScript; it runs entirely in your browser.
+- **Two tournament types:** *two categories* (mixed pairs, e.g. men + women) or *one category* (open pairs from a single pool).
+- **English / Italiano** interface (switch in the top-right corner).
 
-## Table of Contents
-
-- [Overview](#overview)
-- [Requirements](#requirements)
-- [Script 1 — `mixedmatches_v1_0.py`](#script-1--mixedmatches_v10py)
-- [Script 2 — `player_assign_v1_0.py`](#script-2--player_assign_v10py)
-- [Script 3 — `make_scoresheet_v1_0.py`](#script-3--make_scoresheet_v10py)
-- [Typical Workflow](#typical-workflow)
-- [File Reference](#file-reference)
-
----
----
-
-# Strumenti per Torneo di Beach Volley Misto
-
-> **Tre script Python per generare, assegnare e stampare un torneo equo di beach volley 2v2 misto.**
+> Version 1 of this project was three Python scripts (`mixedmatches_v1.0.py`, `player_assign_v1.0.py`,
+> `make_scoresheet_v1.0.py`) plus sample outputs. They have been replaced by this page and are still
+> available in the git history. The scheduling algorithm in `index.html` is a direct port of that Python code.
 
 ---
 
-## Indice
+## Contents
 
-- [Panoramica](#panoramica)
-- [Requisiti](#requisiti)
-- [Script 1 — `mixedmatches_v1_0.py`](#script-1--mixedmatches_v10py-1)
-- [Script 2 — `player_assign_v1_0.py`](#script-2--player_assign_v10py-1)
-- [Script 3 — `make_scoresheet_v1_0.py`](#script-3--make_scoresheet_v10py-1)
-- [Flusso di lavoro tipico](#flusso-di-lavoro-tipico)
-- [Riferimento ai file](#riferimento-ai-file)
-
----
----
-
-# ENGLISH
-
----
-
-## Overview
-
-The three scripts form a pipeline:
-
-```
-mixedmatches_v1_0.py   →   player_assign_v1_0.py   →   make_scoresheet_v1_0.py
-  (generate schedule)         (assign real players)         (print PDF)
-```
-
-Each script is independent and can be run on its own; they communicate through CSV files.
+- [Quick start](#quick-start)
+- [How to use it](#how-to-use-it)
+  - [1. Configure](#1-configure)
+  - [2. Generate](#2-generate)
+  - [3. Save your tournament](#3-save-your-tournament)
+  - [4. Run the tournament day](#4-run-the-tournament-day)
+  - [5. Standings and heatmaps](#5-standings-and-heatmaps)
+- [What the schedule guarantees](#what-the-schedule-guarantees)
+- [The algorithm](#the-algorithm)
+  - [Two categories (mixed pairs)](#two-categories-mixed-pairs)
+  - [Extra matches for missing partnerships](#extra-matches-for-missing-partnerships)
+  - [One category (open pairs)](#one-category-open-pairs)
+- [Tuning parameters](#tuning-parameters)
+- [Saved data format](#saved-data-format)
+- [Browser support and troubleshooting](#browser-support-and-troubleshooting)
 
 ---
 
-## Requirements
+## Quick start
 
-```
-Python 3.9+
-numpy
-matplotlib
-seaborn
-reportlab
-```
-
-Install with:
-
-```bash
-pip install numpy matplotlib seaborn reportlab
-```
+1. Download `index.html` (or clone the repo).
+2. Open it in **Chrome or Edge** (Firefox and Safari work too, but without folder saving — see [below](#3-save-your-tournament)).
+3. Type the player names, click **🟢 Generate Optimized Schedule**.
+4. Play. Enter scores as matches finish; standings update by themselves.
+5. Click **⬇️ Export Data (JSON)** now and then so you never lose results.
 
 ---
 
-## Script 1 — `mixedmatches_v1_0.py`
+## How to use it
 
-### What it does
+### 1. Configure
 
-Generates a complete round-robin 2v2 mixed beach volleyball schedule for **N males and N females** (set `N` at the top of the file). Every match puts one male–female pair against another.
+| Field | What to enter |
+|---|---|
+| **Tournament name** | Any name. It becomes the folder / file name when you save. |
+| **Tournament type** | *Two categories (mixed pairs)* — every team is one player from Category A plus one from Category B. *One category (open pairs)* — teams are formed from a single pool. |
+| **Category A / Category B** | One name per line. Both lists must have the **same number of names** (at least 2 each). An odd number is fine. |
+| **Players** (one-category mode) | One name per line, **at least 5**. |
+| **Show config parameters** | Reveals `num_attempts` and `max_restarts` (see [Tuning parameters](#tuning-parameters)). The defaults are fine for normal tournament sizes. |
+| **➕ Add missing partnerships / Play the extra phase** | Optional extra matches added *on top of* the base schedule. Explained in [Extra matches](#extra-matches-for-missing-partnerships) and [One category](#one-category-open-pairs). You can switch this on or off at any time, even mid-tournament. |
 
-### Hard constraints guaranteed
+The page starts with placeholder names (`A1…A8`, `B1…B8`, `P1…P7`) so you can try it straight away.
 
-| # | Constraint |
-|---|-----------|
-| 1 | Every male pair plays every other male pair exactly once. |
-| 2 | Every female pair plays every other female pair exactly once. |
-| 3 | Each male partners with any given female at most once. |
+### 2. Generate
 
-### Soft constraint minimised
+Click **🟢 Generate Optimized Schedule**. A progress line shows the attempts being made. For up to about
+14 players per category (two-category mode) or about 16 players (one-category mode) it takes a few seconds;
+larger groups can take noticeably longer in the browser.
 
-- **Cross-opposition count** — the number of times any male ends up on the opposite side from any given female. The algorithm minimises the maximum such count across all male–female pairs.
+The result section shows:
 
-### How it works
+- a **summary** of the schedule (number of matches, rounds, matches per player);
+- **quality indicators** — green means the target was met, red means it was not (see [guarantees](#what-the-schedule-guarantees));
+- the **match list**. In two-category mode, matches are grouped into blocks of ⌊N/2⌋ (the "rounds"). The page
+  tries to make each block conflict-free (nobody playing twice in it), but in the current version this usually
+  does not fully succeed — see [Known limitation](#known-limitation-rounds). Treat the order as a suggestion and
+  use the status dots to see who is free. In one-category mode the list is a flat, shuffled list with no rounds.
 
-1. **Schedule generation** (`generate_best_schedule`): runs up to `num_attempts` (default 1000) independent greedy attempts. In each attempt, male pairs are iterated in a random order. For every male pair, the function scores all unused female pairs by how much they would increase the cross-opposition maximum; the cheapest valid assignment is committed. When the greedy gets stuck (no valid female pair is available), a targeted repair step (`_try_repair`) undoes one prior match to free a female pair and retries. The attempt with the lowest cross-opposition maximum is kept.
+Generating again gives a different (equally fair) schedule — the search is randomised.
 
-2. **Round scheduling** (`save_readable_schedule`): organises the flat match list into rounds so that no player appears more than once per round. Uses swap-based local search with patience-based restarts.
+### 3. Save your tournament
 
-3. **Validation and evaluation** (`validate_rounds`, `create_evaluation_tables`, `create_heatmaps`): checks that each round has no player conflicts, produces four CSV matrices (male–male opposition, female–female opposition, male–female cross-opposition, male–female partnership), and saves a 2×2 heatmap figure.
+There are two ways to save, and you can use both.
 
-### How to run
+**Folder autosave (Chrome / Edge).** Click **📁 Select Folder** and pick a folder on your computer. From then on
+every change (generation, score, status) is saved automatically to
 
-```bash
-python mixedmatches_v1_0.py
+```
+<chosen folder>/<tournament name>/tournament_data.json
 ```
 
-Edit `N = 12` (or any value) near the top of the file to change the number of players.
+The page remembers the folder for next time. Tournaments already in that folder appear in a drop-down, so you
+can reopen one by selecting it.
 
-### Outputs
+> Chrome and Edge often block folder access when the file is opened by double-click (`file://`). If the
+> button does nothing, either serve the file locally (for example `python3 -m http.server` in the repo folder,
+> then open `http://localhost:8000`) or use the JSON method below.
 
-| File | Description |
-|------|-------------|
-| `best_matches_readable.csv` | Full schedule grouped into rounds — **input for the next two scripts** |
-| `table_male_male_opp.csv` | How many times each male pair opposed each other |
-| `table_female_female_opp.csv` | How many times each female pair opposed each other |
-| `table_mf_oppositions.csv` | Cross-opposition matrix (males × females) |
-| `table_mf_partnerships.csv` | Partnership matrix (males × females) |
-| `heatmaps_all.png` | 2×2 heatmap of all four matrices |
+**Export / Import JSON (every browser).** **⬇️ Export Data (JSON)** downloads the whole tournament (names,
+schedule, scores, statuses, settings) as one file; **⬆️ Import Data (JSON)** loads it back exactly as it was.
+This always works, even offline and from `file://`.
+
+**🗑️ Reset / New Tournament** clears the page. It never deletes files already saved on disk.
+
+### 4. Run the tournament day
+
+Each match row has, from left to right:
+
+| Element | Meaning |
+|---|---|
+| **#** | Match number. |
+| **Team 1 vs Team 2** | The two pairs. |
+| **Priority number** | Only shown for matches not yet scheduled. It adds up, for the four players, how many matches each is behind the most-active player of their category (queued "next" matches count as played). **A higher number = these players have been waiting longer** — a good pick for the next free court. |
+| **Score boxes** | Enter both scores; the match is marked *Done* automatically. |
+| **Four status dots** | 🟡 *Not set* · 🟢 *Next* · 🔴 *Ongoing* · ⚪ *Done*. |
+
+Status colours also spread across the whole list: a player who is in an *ongoing* match shows **red** in every
+other unfinished match, and a player queued *next* shows **green**. That makes it easy to see who is busy
+before calling a match.
+
+A practical routine: when a court frees up, pick an unset match with a high priority number whose names are
+not red, set it to *Next*, then to *Ongoing* when it starts, and type the score when it ends.
+
+### 5. Standings and heatmaps
+
+**Individual standings** (one table per category in two-category mode) rank players by **wins**, then **point
+difference**, then **points scored**. The *Played* column shows `played +next / target`, where *played* counts
+done and ongoing matches.
+
+**Validation heatmaps** show, for every pair of players, how many times something happened:
+
+| Heatmap | Cell value |
+|---|---|
+| Partnerships (A × B) | times these two played **together** |
+| Oppositions A vs A, B vs B | times these two played **against** each other |
+| Oppositions A vs B | times an A player faced a B player across the net |
+
+Darker = more often. When extra matches are switched on, cells changed by them are outlined in light blue.
 
 ---
 
-## Script 2 — `player_assign_v1_0.py`
+## What the schedule guarantees
 
-### What it does
+### Two categories, N players per category
 
-Reads the abstract schedule produced by Script 1 (slot indices M0, M1, … and F0, F1, …) and maps **real named players** onto those slots so that the resulting matches are as balanced as possible in terms of team scores.
+| Property | Value |
+|---|---|
+| Total matches | N(N−1)/2 |
+| Matches per player | exactly N−1 |
+| Each A player vs each other A player | exactly once |
+| Each B player vs each other B player | exactly once |
+| Each A + B partnership | at most once (every player misses exactly one possible partner) |
+| A vs B cross-opposition | spread as evenly as possible (minimised worst case) |
+| Round blocks | N−1 blocks of N/2 matches (N even), or N blocks of (N−1)/2 matches (N odd). Conflict-free blocks are **attempted, not guaranteed** — see [Known limitation](#known-limitation-rounds) |
 
-### Inputs to configure
+| N per category | Matches | Round blocks | Matches per block | Matches per player |
+|---|---|---|---|---|
+| 5 | 10 | 5 | 2 | 4 |
+| 6 | 15 | 5 | 3 | 5 |
+| 7 | 21 | 7 | 3 | 6 |
+| 8 | 28 | 7 | 4 | 7 |
+| 9 | 36 | 9 | 4 | 8 |
+| 10 | 45 | 9 | 5 | 9 |
+| 11 | 55 | 11 | 5 | 10 |
+| 12 | 66 | 11 | 6 | 11 |
 
-Edit the following lists inside the `if __name__ == "__main__":` block:
+### One category, N players
 
-```python
-male_names   = ["Alice", "Bob", ...]   # one name per male player
-male_scores  = [5, 4, 6, ...]          # skill score per male player
+Every player plays the same number of matches, partners almost everyone exactly once, and opponents are spread
+as evenly as possible. Whether *every* pair can partner exactly once depends on N mod 4 (explained
+[below](#one-category-open-pairs)):
 
-female_names  = ["Carol", "Dana", ...]
-female_scores = [5, 3, 6, ...]
-```
-
-Skill scores are single integers representing each player's level; the exact scale is up to you — what matters is the relative differences between players.
-
-### Optimisation objectives
-
-Optimised in strict priority order (no lower-priority term can override a higher one):
-
-| Priority | Metric | Meaning |
-|----------|--------|---------|
-| 1 | **Max diff** | Largest score difference across all matches — no single match should be wildly unbalanced. |
-| 2 | **Signed spread** | Spread between the highest and lowest per-player net signed sum. A player's signed sum is the total of (their team score − opponent score) across all their matches; a high spread means some players consistently get lucky or unlucky pairings. |
-| 3 | **Max absolute signed sum** | The single player whose net signed sum is furthest from zero — the individual most favoured or disadvantaged by the schedule. |
-| 4 | **Total abs diff** | Sum of score differences across all matches — a tiebreaker for overall smoothness. |
-
-### How it works
-
-**Multi-start hill climbing**: the algorithm runs `num_restarts` (default 300) independent restarts. Each restart:
-1. Assigns both male and female players to slots randomly.
-2. Runs `steps_per_restart` (default 800) swap attempts: at each step a random pair of males or females is swapped, and the swap is kept only if it strictly improves the composite objective.
-
-The best assignment found across all restarts is returned.
-
-### Outputs
-
-| File | Description |
-|------|-------------|
-| `best_matches_assigned.csv` | Full schedule with real player names and team scores |
-| `balance_heatmap.png` | Heatmap showing each player's signed match score differences, sorted from worst to best |
-
-### How to run
-
-```bash
-python player_assign_v1_0.py
-```
+| N | N mod 4 | Base matches | Per player (base) | Pairs that never partner in base | Extra matches | Per player (base + extra) |
+|---|---|---|---|---|---|---|
+| 5 | 1 | 5 | 4 | none | — | — |
+| 6 | 2 | 6 | 4 | 3 (a perfect matching) | 3 | 6 |
+| 7 | 3 | 7 | 4 | 7 (a cycle) | 7 | 8 |
+| 8 | 0 | 14 | 7 | none | — | — |
+| 9 | 1 | 18 | 8 | none | — | — |
+| 10 | 2 | 20 | 8 | 5 | 5 | 10 |
+| 11 | 3 | 22 | 8 | 11 | 11 | 12 |
+| 12 | 0 | 33 | 11 | none | — | — |
 
 ---
 
-## Script 3 — `make_scoresheet_v1_0.py`
+## The algorithm
 
-### What it does
+All three generators share the same idea: **randomised greedy construction with local repair, restarted many
+times, keeping the best result.** A single greedy pass is fast but can paint itself into a corner; repeating it
+`num_attempts` times with different random orders and keeping the best schedule gives near-optimal results in
+seconds.
 
-Reads `best_matches_readable.csv` and produces a **2-page landscape A4 PDF** ready to print and use courtside. Each page contains three side-by-side panels; each panel has a left column with the match description and an empty right column for writing the result.
+### Two categories (mixed pairs)
 
-### How it works
+Number the players `A0…A(N−1)` and `B0…B(N−1)`. A match is `(Aᵢ + Bₚ) vs (Aⱼ + B_q)`.
 
-Uses `reportlab` to draw directly onto a canvas with precise geometry: margins, panel widths, row heights, and column splits are all calculated from the page dimensions so the layout adapts automatically to any number of matches. Alternating row backgrounds and a numbered badge per match make the sheet easy to read.
+**Key observation.** If every pair of A players meets exactly once, there are N(N−1)/2 matches. Each match also
+contains exactly one pair of B players on opposite sides, and there are also N(N−1)/2 pairs of B players. So the
+problem becomes a matching: *assign to every A-pair a distinct B-pair, plus an orientation (which B partners
+which A)*. That gives "every A meets every A once" and "every B meets every B once" for free.
 
-### How to run
+**Step 1 — build the match list (`generateBestSchedule`).**
 
-```bash
-# Default: reads best_matches_readable.csv, writes tournament_scoresheet.pdf
-python make_scoresheet_v1_0.py
+For each attempt:
 
-# Custom input
-python make_scoresheet_v1_0.py my_schedule.csv
+1. Shuffle the list of all A-pairs `{Aᵢ, Aⱼ}`.
+2. For each A-pair in that order, look at every **unused** B-pair `{Bₚ, B_q}` in both orientations
+   (`Aᵢ+Bₚ vs Aⱼ+B_q` or `Aᵢ+B_q vs Aⱼ+Bₚ`). Reject options where an A player would partner a B player they
+   have already partnered (**hard constraint**: no repeated partnership).
+3. Score each remaining option by the cross-opposition it creates (how often each A has faced each B across the
+   net):
 
-# Custom input and output
-python make_scoresheet_v1_0.py my_schedule.csv my_scoresheet.pdf
-```
+   ```
+   score = 100 × max(new worst A–B count, current global worst) + (sum of the two new counts)
+   ```
 
-### Output
+   The first term keeps the **worst** A–B count as low as possible; the second breaks ties by preferring
+   B players this A has faced less. Pick the lowest score.
+4. **Repair.** If no option is valid (every unused B-pair would repeat a partnership), pick up to 20 earlier
+   matches that involve `Aᵢ` or `Aⱼ`, in random order. For each, temporarily remove it and try to re-assign it a
+   different unused B-pair/orientation such that **the stuck A-pair becomes possible again**. If one works, keep
+   it and continue; otherwise undo. If no repair works, abandon this attempt.
+5. When all N(N−1)/2 A-pairs are placed, compute the worst A–B cross-opposition count and how many player pairs
+   reach it.
 
-| File | Description |
-|------|-------------|
-| `tournament_scoresheet.pdf` | 2-page landscape A4 printable scoresheet |
+Across all attempts, keep the schedule with the **lowest worst-case cross-opposition**, breaking ties by the
+**fewest pairs at that worst case**.
 
----
+Since every player plays N−1 matches with N−1 different partners out of N possible, each player ends up missing
+exactly one partner, and the missing partnerships form a one-to-one pairing between A and B.
 
-## Typical Workflow
+**Step 2 — split into rounds (`saveReadableSchedule`).**
 
-```
-1.  Edit N in mixedmatches_v1_0.py
-    python mixedmatches_v1_0.py
-        → best_matches_readable.csv  (and heatmaps for inspection)
+A round is a set of ⌊N/2⌋ matches in which no player appears twice. The page finds such a split with a
+restarted local search:
 
-2.  Edit player names and scores in player_assign_v1_0.py
-    python player_assign_v1_0.py
-        → best_matches_assigned.csv
-        → balance_heatmap.png        (inspect: is the assignment fair?)
+1. Put the matches in random order and cut them into rounds of ⌊N/2⌋.
+2. Count **conflicts**: in each round, every extra appearance of the same player is one conflict.
+3. Repeatedly pick a match in a round that has a conflict and a random match in another round, and swap them.
+   Keep the swap if conflicts go down or stay equal; undo it if they go up.
+4. Stop when there are no conflicts. If 3,000 swaps in a row bring no improvement (`patience`), start over from
+   a new random order, up to `max_restarts` times.
 
-3.  python make_scoresheet_v1_0.py
-        → tournament_scoresheet.pdf  (print and bring to the beach)
-```
+The result is then checked (`validateRounds`): every round has the right size and nobody plays twice in a round.
+If the search ran out of restarts, it keeps its last attempt and the status line says validation flagged an issue.
 
----
+#### Known limitation: rounds
 
-## File Reference
+Step 1 fixes *which* matches exist before Step 2 looks at rounds, and for a given match list a conflict-free
+split usually **does not exist**: in every round the A-pairs must form a perfect matching of the A players *and*
+the B-pairs must form a perfect matching of the B players at the same time, and Step 1 does not build the list
+with that in mind. In testing (N = 4 to 10, several runs each) a fully valid split was found only once, for N = 5;
+the outputs of the v1 Python scripts have the same issue. The match list itself (Step 1) and all the guarantees
+above it are unaffected; only the grouping into simultaneous rounds is imperfect. On the day, use the status dots
+and red/green names to avoid calling a player who is already on court.
 
-| File | Produced by | Consumed by |
-|------|-------------|-------------|
-| `best_matches_readable.csv` | Script 1 | Scripts 2 and 3 |
-| `best_matches_assigned.csv` | Script 2 | — (final output) |
-| `tournament_scoresheet.pdf` | Script 3 | — (print this) |
-| `heatmaps_all.png` | Script 1 | — (for inspection) |
-| `balance_heatmap.png` | Script 2 | — (for inspection) |
+A proper fix is to build the rounds into Step 1: use a round-robin 1-factorization for the A-pairs and for the
+B-pairs, and match them round by round.
 
----
----
+**Step 3 — evaluate (`createEvaluationTables`).** Count partnership and opposition matrices for the heatmaps and
+quality indicators.
 
-# ITALIANO
+### Extra matches for missing partnerships
 
----
+*Two-category mode, optional (➕ checkbox).* The base schedule is never changed; extra matches are added after
+it, shown in light blue.
 
-## Panoramica
+1. Collect the missing partnerships — the A+B pairs that never played together. There are always exactly N of
+   them, and each player appears in exactly one.
+2. Turn them into matches by putting two missing partnerships against each other:
+   - **N even:** pair them up → N/2 extra matches, **one extra match per player**.
+   - **N odd:** they cannot all be paired, so a second set of N *existing* partnerships is drawn (again each
+     player exactly once) and each missing partnership plays against one of those → N extra matches,
+     **two extra matches per player**. This keeps everybody's total equal.
+3. Every pairing choice follows, in order of importance:
+   - **hard:** no opposition count (A vs A, B vs B, A vs B) may reach 3;
+   - **hard:** every player gets the same number of extra matches (guaranteed by the construction);
+   - **high priority:** create as many *new* A–B oppositions (0 → 1) as possible;
+   - **low priority:** create as few *repeat* oppositions (1 → 2) as possible.
 
-I tre script formano una pipeline:
+   This is done greedily in random order, 300 times, keeping the best set. Missing partnerships that can't be
+   placed without breaking the hard rule are left out, and the page tells you how many.
 
-```
-mixedmatches_v1_0.py   →   player_assign_v1_0.py   →   make_scoresheet_v1_0.py
-  (genera il calendario)     (assegna i giocatori reali)    (stampa il PDF)
-```
+### One category (open pairs)
 
-Ogni script è indipendente e può essere eseguito da solo; comunicano tra loro tramite file CSV.
+Now there is a single pool of N players and a match is any two **disjoint** pairs `{a, b} vs {c, d}`.
 
----
+**Why N mod 4 matters.** For every pair to partner exactly once, the N(N−1)/2 pairs must split into matches of
+two pairs each, so N(N−1)/2 must be even. That holds only when N mod 4 is 0 or 1. Otherwise a few pairs are
+held out of the base phase (the **exception set**), chosen so the rest is even and every player loses the same
+number of partners:
 
-## Requisiti
+| N mod 4 | Exception pairs | Effect on each player | Extra phase |
+|---|---|---|---|
+| 0 or 1 | none | partners all N−1 others once | none |
+| 2 | a **perfect matching** (N/2 disjoint pairs) | misses 1 partner | the N/2 held-out pairs are arranged in a cycle and each plays the next one → N/2 matches; every held-out pair plays **twice**, as a fixed team |
+| 3 | a **Hamiltonian cycle** (N pairs forming one ring through everybody) | misses 2 partners | pair *i* of the ring plays pair *i+2* (always disjoint) → N matches; every held-out pair plays **twice** |
 
-```
-Python 3.9+
-numpy
-matplotlib
-seaborn
-reportlab
-```
+The extra phase is fixed before the base phase is built, and its oppositions are counted from the start, so the
+**whole** schedule (base + extra) is balanced. Playing only the base phase is *option A*; also playing the extra
+matches is *option B*. Every player has the same number of matches in either option.
 
-Installazione:
+**Building the base phase (`generateBestScheduleSingle`).** For each attempt:
 
-```bash
-pip install numpy matplotlib seaborn reportlab
-```
+1. Draw a random exception set and extra phase (as above) and start the opposition counts from the extra matches.
+2. While unused pairs remain:
+   - take the **most constrained** pair — the one with the fewest unused pairs it could still play against
+     (disjoint from it);
+   - match it with the disjoint unused pair that minimises
+     `100 × max(new worst opposition count, current worst) + (sum of the four new counts)`;
+   - **repair** if nothing fits: look at up to 25 earlier matches, swap the stuck pair in for one of their teams,
+     and put the displaced team back in the unused list (only if it can still be matched).
+3. Score the attempt by the worst opposition count over the full schedule, ties broken by how many player pairs
+   reach it.
 
----
-
-## Script 1 — `mixedmatches_v1_0.py`
-
-### Cosa fa
-
-Genera un calendario completo di beach volley 2v2 misto con formato round-robin per **N maschi e N femmine** (impostare `N` in cima al file). Ogni partita mette una coppia misto contro un'altra.
-
-### Vincoli rigidi garantiti
-
-| # | Vincolo |
-|---|---------|
-| 1 | Ogni coppia di maschi affronta ogni altra coppia di maschi esattamente una volta. |
-| 2 | Ogni coppia di femmine affronta ogni altra coppia di femmine esattamente una volta. |
-| 3 | Ogni maschio fa coppia con ogni femmina al massimo una volta. |
-
-### Vincolo soft minimizzato
-
-- **Conteggio delle opposizioni incrociate** — il numero di volte in cui un maschio si trova sul lato opposto di una data femmina. L'algoritmo minimizza il massimo di questo conteggio su tutte le coppie maschio–femmina.
-
-### Come funziona
-
-1. **Generazione del calendario** (`generate_best_schedule`): esegue fino a `num_attempts` (predefinito 1000) tentativi greedy indipendenti. In ogni tentativo, le coppie di maschi vengono iterate in ordine casuale. Per ogni coppia di maschi, la funzione valuta tutte le coppie di femmine non ancora usate in base a quanto aumenterebbero il massimo di opposizione incrociata; viene assegnata la scelta meno costosa valida. Quando il greedy si blocca, un passo di riparazione mirata (`_try_repair`) annulla una partita precedente per liberare una coppia di femmine e riprova. Viene conservato il tentativo con il massimo di opposizione incrociata più basso.
-
-2. **Organizzazione in gironi** (`save_readable_schedule`): organizza la lista piatta di partite in gironi in modo che nessun giocatore appaia più di una volta per girone. Utilizza una ricerca locale basata su scambi con riavvii basati sulla pazienza.
-
-3. **Validazione e valutazione** (`validate_rounds`, `create_evaluation_tables`, `create_heatmaps`): verifica che ogni girone non abbia conflitti tra giocatori, produce quattro matrici CSV e salva una figura con 4 heatmap.
-
-### Come eseguire
-
-```bash
-python mixedmatches_v1_0.py
-```
-
-Modificare `N = 12` (o qualsiasi valore) in cima al file per cambiare il numero di giocatori.
-
-### Output
-
-| File | Descrizione |
-|------|-------------|
-| `best_matches_readable.csv` | Calendario completo raggruppato in gironi — **input per i due script successivi** |
-| `table_male_male_opp.csv` | Quante volte ogni coppia di maschi si è affrontata |
-| `table_female_female_opp.csv` | Quante volte ogni coppia di femmine si è affrontata |
-| `table_mf_oppositions.csv` | Matrice di opposizioni incrociate (maschi × femmine) |
-| `table_mf_partnerships.csv` | Matrice di partnership (maschi × femmine) |
-| `heatmaps_all.png` | Heatmap 2×2 di tutte e quattro le matrici |
+Keep the best attempt. There is no round split in this mode: a single pool doesn't always split cleanly into
+rounds, so matches are shown as one shuffled list. Use the status dots and priority numbers to choose what to
+play next as courts free up.
 
 ---
 
-## Script 2 — `player_assign_v1_0.py`
+## Tuning parameters
 
-### Cosa fa
+Shown with **Show config parameters**.
 
-Legge il calendario astratto prodotto dallo Script 1 (indici slot M0, M1, … e F0, F1, …) e mappa i **giocatori reali con nome** su quegli slot in modo che le partite risultanti siano il più equilibrate possibile in termini di punteggi di squadra.
-
-### Input da configurare
-
-Modificare le seguenti liste nel blocco `if __name__ == "__main__":`:
-
-```python
-male_names   = ["Mario", "Luigi", ...]   # un nome per ogni giocatore maschio
-male_scores  = [5, 4, 6, ...]            # punteggio di abilità per ogni maschio
-
-female_names  = ["Sara", "Anna", ...]
-female_scores = [5, 3, 6, ...]
-```
-
-I punteggi di abilità sono interi singoli che rappresentano il livello di ciascun giocatore; la scala esatta dipende da voi — ciò che conta sono le differenze relative tra i giocatori.
-
-### Obiettivi di ottimizzazione
-
-Ottimizzati in ordine di priorità rigorosa (nessun termine di priorità inferiore può prevalere su uno superiore):
-
-| Priorità | Metrica | Significato |
-|----------|---------|-------------|
-| 1 | **Max diff** | La più grande differenza di punteggio tra le partite — nessuna singola partita dovrebbe essere assurdamente sbilanciata. |
-| 2 | **Signed spread** | La differenza tra la somma firmata netta più alta e quella più bassa per giocatore. La somma firmata di un giocatore è il totale di (punteggio della propria squadra − punteggio avversario) in tutte le sue partite; uno spread elevato significa che alcuni giocatori ottengono sistematicamente abbinamenti favorevoli o sfavorevoli. |
-| 3 | **Max absolute signed sum** | Il singolo giocatore la cui somma firmata netta è più lontana da zero — l'individuo più avvantaggiato o svantaggiato dal calendario. |
-| 4 | **Total abs diff** | Somma delle differenze di punteggio in tutte le partite — criterio di spareggio per la regolarità complessiva. |
-
-### Come funziona
-
-**Hill climbing multi-start**: l'algoritmo esegue `num_restarts` (predefinito 300) riavvii indipendenti. Ogni riavvio:
-1. Assegna casualmente sia i giocatori maschi che femmine agli slot.
-2. Esegue `steps_per_restart` (predefinito 800) tentativi di scambio: a ogni passo una coppia casuale di maschi o femmine viene scambiata, e lo scambio viene mantenuto solo se migliora strettamente l'obiettivo composito.
-
-Il miglior assegnamento trovato in tutti i riavvii viene restituito.
-
-### Output
-
-| File | Descrizione |
-|------|-------------|
-| `best_matches_assigned.csv` | Calendario completo con nomi reali dei giocatori e punteggi di squadra |
-| `balance_heatmap.png` | Heatmap che mostra le differenze di punteggio firmate per ogni giocatore, ordinate dalla peggiore alla migliore |
-
-### Come eseguire
-
-```bash
-python player_assign_v1_0.py
-```
+| Parameter | Default | Effect |
+|---|---|---|
+| `num_attempts` | 1000 | Number of full greedy constructions. More attempts = better chance of the lowest possible worst-case opposition, but longer generation time (roughly linear). Lower it (e.g. 200) for very large groups; raise it if the opposition indicators look high. |
+| `max_restarts` | 500 | Two-category mode only: how many times the round-splitting search may start over. Raising it rarely helps (see [Known limitation](#known-limitation-rounds)) and makes generation slower; lowering it (e.g. 50) speeds generation up. |
 
 ---
 
-## Script 3 — `make_scoresheet_v1_0.py`
+## Saved data format
 
-### Cosa fa
+Both folder autosave and **Export** write the same JSON. Its main fields:
 
-Legge `best_matches_readable.csv` e produce un **PDF A4 orizzontale a 2 pagine** pronto da stampare e usare a bordo campo. Ogni pagina contiene tre pannelli affiancati; ogni pannello ha una colonna sinistra con la descrizione della partita e una colonna destra vuota per scrivere il risultato.
+| Field | Content |
+|---|---|
+| `tournamentMode` | `"two"` or `"one"` |
+| `tournamentName` | name typed in the page |
+| `menListGlobal`, `womenListGlobal` | Category A and B names (two-category mode) |
+| `playersListGlobal` | player names (one-category mode) |
+| `scheduleMatches` | base matches: `{id, round, m1, f1, m2, f2, scoreA, scoreB, status}` — `m1, f1` are Team 1, `m2, f2` Team 2, as indexes into the A and B name lists |
+| `extraMatches` | two-category extra matches, same shape plus `isExtra` |
+| `singleMatches`, `singleExtraMatches` | one-category matches: `{id, a, b, c, d, scoreA, scoreB, status}` (Team 1 = `a, b`) |
+| `status` | `"neutral"`, `"next"`, `"ongoing"` or `"done"` |
+| `numAttempts`, `maxRestarts`, `extraEnabled` | settings |
 
-### Come funziona
-
-Usa `reportlab` per disegnare direttamente su un canvas con geometria precisa: margini, larghezze dei pannelli, altezze delle righe e divisioni delle colonne vengono tutti calcolati dalle dimensioni della pagina, così il layout si adatta automaticamente a qualsiasi numero di partite. Gli sfondi a righe alternate e un badge numerato per ogni partita rendono il foglio facile da leggere.
-
-### Come eseguire
-
-```bash
-# Predefinito: legge best_matches_readable.csv, scrive tournament_scoresheet.pdf
-python make_scoresheet_v1_0.py
-
-# Input personalizzato
-python make_scoresheet_v1_0.py mio_calendario.csv
-
-# Input e output personalizzati
-python make_scoresheet_v1_0.py mio_calendario.csv mio_tabellone.pdf
-```
-
-### Output
-
-| File | Descrizione |
-|------|-------------|
-| `tournament_scoresheet.pdf` | Tabellone stampabile A4 orizzontale a 2 pagine |
+It also stores the evaluation matrices so a reloaded tournament shows the same heatmaps.
 
 ---
 
-## Flusso di lavoro tipico
+## Browser support and troubleshooting
 
-```
-1.  Modificare N in mixedmatches_v1_0.py
-    python mixedmatches_v1_0.py
-        → best_matches_readable.csv  (e heatmap per ispezione)
+| Feature | Chrome / Edge | Firefox / Safari |
+|---|---|---|
+| Schedule, scores, standings, heatmaps | ✅ | ✅ |
+| Export / Import JSON | ✅ | ✅ |
+| Folder autosave | ✅ (best over `http://localhost` or `https://`) | ❌ (button hidden) |
 
-2.  Modificare nomi e punteggi in player_assign_v1_0.py
-    python player_assign_v1_0.py
-        → best_matches_assigned.csv
-        → balance_heatmap.png        (controllare: l'assegnamento è equo?)
-
-3.  python make_scoresheet_v1_0.py
-        → tournament_scoresheet.pdf  (stampare e portare in spiaggia)
-```
+- **"Select Folder" does nothing** — you opened the file by double-click. Serve it locally
+  (`python3 -m http.server`) or use Export / Import.
+- **"No valid schedule found"** — rare with small groups; click Generate again or raise `num_attempts`.
+- **Generation is slow** — lower `num_attempts`. The page stays responsive while it works.
+- **A red quality indicator** — generate again; each run is random, and another run often reaches the target.
+- **"Round validation flagged an issue"** — expected in the current version; see [Known limitation](#known-limitation-rounds).
+- **Category lists of different length** — two-category mode needs the same number of names in A and B.
+  Odd groups are fine.
 
 ---
 
-## Riferimento ai file
-
-| File | Prodotto da | Usato da |
-|------|-------------|----------|
-| `best_matches_readable.csv` | Script 1 | Script 2 e 3 |
-| `best_matches_assigned.csv` | Script 2 | — (output finale) |
-| `tournament_scoresheet.pdf` | Script 3 | — (stampare questo) |
-| `heatmaps_all.png` | Script 1 | — (per ispezione) |
-| `balance_heatmap.png` | Script 2 | — (per ispezione) |
+Author: nkashiri
