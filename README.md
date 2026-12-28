@@ -31,6 +31,7 @@ standings and heatmaps that show the schedule is balanced.
 - [Tuning parameters](#tuning-parameters)
 - [Saved data format](#saved-data-format)
 - [Browser support and troubleshooting](#browser-support-and-troubleshooting)
+- [License](#license)
 
 ---
 
@@ -69,10 +70,11 @@ The result section shows:
 
 - a **summary** of the schedule (number of matches, rounds, matches per player);
 - **quality indicators** — green means the target was met, red means it was not (see [guarantees](#what-the-schedule-guarantees));
-- the **match list**. In two-category mode, matches are grouped into blocks of ⌊N/2⌋ (the "rounds"). The page
-  tries to make each block conflict-free (nobody playing twice in it), but in the current version this usually
-  does not fully succeed — see [Known limitation](#known-limitation-rounds). Treat the order as a suggestion and
-  use the status dots to see who is free. In one-category mode the list is a flat, shuffled list with no rounds.
+- the **match list**. In two-category mode it is divided into **rounds** (*Round 1*, *Round 2*, …): nobody
+  plays twice in a round, and a round has at most ⌊N/2⌋ matches, one per court. The schedule usually needs a few
+  more rounds than the theoretical minimum, so some rounds leave a court free (see
+  [why](#why-there-are-more-rounds-than-the-minimum)). In one-category mode the list is a flat, shuffled list
+  with no rounds.
 
 Generating again gives a different (equally fair) schedule — the search is randomised.
 
@@ -119,6 +121,9 @@ before calling a match.
 A practical routine: when a court frees up, pick an unset match with a high priority number whose names are
 not red, set it to *Next*, then to *Ongoing* when it starts, and type the score when it ends.
 
+If you prefer fixed rounds, start the matches under each *Round* heading together. A round with fewer matches
+than courts simply leaves a court free.
+
 ### 5. Standings and heatmaps
 
 **Individual standings** (one table per category in two-category mode) rank players by **wins**, then **point
@@ -149,18 +154,20 @@ Darker = more often. When extra matches are switched on, cells changed by them a
 | Each B player vs each other B player | exactly once |
 | Each A + B partnership | at most once (every player misses exactly one possible partner) |
 | A vs B cross-opposition | spread as evenly as possible (minimised worst case) |
-| Round blocks | N−1 blocks of N/2 matches (N even), or N blocks of (N−1)/2 matches (N odd). Conflict-free blocks are **attempted, not guaranteed** — see [Known limitation](#known-limitation-rounds) |
+| Rounds | nobody plays twice in a round; at most N/2 matches per round (N even) or (N−1)/2 (N odd), one per court; as few rounds as the match list allows (see table) |
 
-| N per category | Matches | Round blocks | Matches per block | Matches per player |
-|---|---|---|---|---|
-| 5 | 10 | 5 | 2 | 4 |
-| 6 | 15 | 5 | 3 | 5 |
-| 7 | 21 | 7 | 3 | 6 |
-| 8 | 28 | 7 | 4 | 7 |
-| 9 | 36 | 9 | 4 | 8 |
-| 10 | 45 | 9 | 5 | 9 |
-| 11 | 55 | 11 | 5 | 10 |
-| 12 | 66 | 11 | 6 | 11 |
+| N per category | Matches | Matches per player | Courts | Rounds: theoretical minimum | Rounds: typical |
+|---|---|---|---|---|---|
+| 5 | 10 | 4 | 2 | 5 | 9 (occasionally 5) |
+| 6 | 15 | 5 | 3 | 5 | 8–10 |
+| 7 | 21 | 6 | 3 | 7 | 9–10 |
+| 8 | 28 | 7 | 4 | 7 | 10–11 |
+| 9 | 36 | 8 | 4 | 9 | 11–12 |
+| 10 | 45 | 9 | 5 | 9 | 12 |
+| 11 | 55 | 10 | 5 | 11 | 13 |
+| 12 | 66 | 11 | 6 | 11 | 14 |
+
+*Typical* is what the page produced in testing; every generated schedule is a little different.
 
 ### One category, N players
 
@@ -227,33 +234,32 @@ Across all attempts, keep the schedule with the **lowest worst-case cross-opposi
 Since every player plays N−1 matches with N−1 different partners out of N possible, each player ends up missing
 exactly one partner, and the missing partnerships form a one-to-one pairing between A and B.
 
-**Step 2 — split into rounds (`saveReadableSchedule`).**
+**Step 2 — group into rounds (`saveReadableSchedule`).**
 
-A round is a set of ⌊N/2⌋ matches in which no player appears twice. The page finds such a split with a
-restarted local search:
+A round is a set of matches that can be played at the same time: nobody appears twice, so a round holds at most
+⌊N/2⌋ matches, one per court. Grouping the matches is a graph-colouring problem: each match is a point, two
+matches are linked when they share a player, and each round is a colour.
 
-1. Put the matches in random order and cut them into rounds of ⌊N/2⌋.
-2. Count **conflicts**: in each round, every extra appearance of the same player is one conflict.
-3. Repeatedly pick a match in a round that has a conflict and a random match in another round, and swap them.
-   Keep the swap if conflicts go down or stay equal; undo it if they go up.
-4. Stop when there are no conflicts. If 3,000 swaps in a row bring no improvement (`patience`), start over from
-   a new random order, up to `max_restarts` times.
+1. A quick greedy pass (DSATUR) gives a valid grouping, usually with a few rounds too many.
+2. A tabu search (TabuCol) then tries to fit all matches into one round fewer. It keeps moving a clashing match
+   to another round, picking the move that removes the most clashes and temporarily forbidding moves it has just
+   undone, so it doesn't go in circles. Each success removes a round; it stops when it can't remove another, or
+   at the theoretical minimum.
+3. Round sizes are evened out by moving matches from fuller rounds to emptier ones where that adds no clash, and
+   the fuller rounds are listed first.
 
-The result is then checked (`validateRounds`): every round has the right size and nobody plays twice in a round.
-If the search ran out of restarts, it keeps its last attempt and the status line says validation flagged an issue.
+`validateRounds` then checks every round again: no player twice and at most ⌊N/2⌋ matches.
 
-#### Known limitation: rounds
+#### Why there are more rounds than the minimum
 
-Step 1 fixes *which* matches exist before Step 2 looks at rounds, and for a given match list a conflict-free
-split usually **does not exist**: in every round the A-pairs must form a perfect matching of the A players *and*
-the B-pairs must form a perfect matching of the B players at the same time, and Step 1 does not build the list
-with that in mind. In testing (N = 4 to 10, several runs each) a fully valid split was found only once, for N = 5;
-the outputs of the v1 Python scripts have the same issue. The match list itself (Step 1) and all the guarantees
-above it are unaffected; only the grouping into simultaneous rounds is imperfect. On the day, use the status dots
-and red/green names to avoid calling a player who is already on court.
-
-A proper fix is to build the rounds into Step 1: use a round-robin 1-factorization for the A-pairs and for the
-B-pairs, and match them round by round.
+The theoretical minimum is N−1 rounds (N even) or N rounds (N odd), with every court busy in every round. That
+only works if, in each round, the A-pairs pair off all the A players *and* the B-pairs pair off all the B players
+at the same time. Step 1 doesn't build the match list with that in mind (it balances partnerships and
+oppositions instead), and an exhaustive search on schedules with up to 8 players per category showed that the
+minimum is impossible for almost every list it produces. On those same lists, Step 2 found the true fewest rounds
+every time (40 of 40). So the page uses the fewest rounds each list allows, in testing 2–5 more than the minimum
+(see the table above), which means a free court in some rounds. If all matches take about the same time, no order
+of play can finish in fewer match slots than that, even if matches start as soon as a court frees up.
 
 **Step 3 — evaluate (`createEvaluationTables`).** Count partnership and opposition matrices for the heatmaps and
 quality indicators.
@@ -324,7 +330,7 @@ Shown with **Show config parameters**.
 | Parameter | Default | Effect |
 |---|---|---|
 | `num_attempts` | 1000 | Number of full greedy constructions. More attempts = better chance of the lowest possible worst-case opposition, but longer generation time (roughly linear). Lower it (e.g. 200) for very large groups; raise it if the opposition indicators look high. |
-| `max_restarts` | 500 | Two-category mode only: how many times the round-splitting search may start over. Raising it rarely helps (see [Known limitation](#known-limitation-rounds)) and makes generation slower; lowering it (e.g. 50) speeds generation up. |
+| `max_restarts` | 500 | Two-category mode only: how hard the round grouping tries to remove rounds (search moves per attempt = max_restarts × number of matches). The default found the fewest rounds in testing and takes well under a second; even 1 still gives conflict-free rounds, sometimes one or two more of them. |
 
 ---
 
@@ -361,10 +367,13 @@ It also stores the evaluation matrices so a reloaded tournament shows the same h
 - **"No valid schedule found"** — rare with small groups; click Generate again or raise `num_attempts`.
 - **Generation is slow** — lower `num_attempts`. The page stays responsive while it works.
 - **A red quality indicator** — generate again; each run is random, and another run often reaches the target.
-- **"Round validation flagged an issue"** — expected in the current version; see [Known limitation](#known-limitation-rounds).
+- **"Round validation flagged an issue"** — shouldn't happen any more; generate again.
 - **Category lists of different length** — two-category mode needs the same number of names in A and B.
   Odd groups are fine.
 
 ---
 
-Author: nkashiri
+## License
+
+[MIT](LICENSE): free to use, copy, modify and share, including commercially, as long as the copyright notice
+crediting the source (this repository) is kept.

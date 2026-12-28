@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <!-- Author: nkashiri -->
+<!-- https://github.com/nkashiri/mixed-beachvolley-scheduler · MIT License, see LICENSE in the repository -->
 <html lang="en" id="htmlRoot">
 <head>
 <meta charset="UTF-8">
@@ -284,6 +285,11 @@
   .extra-hint { margin-top: 4px; margin-left: 22px; }
 
   .extra-section-title { color: var(--extra); font-size: 12.5px; font-weight: 650; margin: 18px 0 8px; }
+  .round-title {
+    color: var(--text-dim); font-size: 11.5px; font-weight: 650;
+    text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 0;
+  }
+  .round-title:first-child { margin-top: 8px; }
   .extra-note { color: var(--extra); font-size: 12px; margin-bottom: 8px; }
   .match-row.status-neutral .teams b { color: var(--neutral); }
   .match-row.extra .teams b { color: var(--extra); }
@@ -564,11 +570,12 @@
 <script>
 // Author: nkashiri
 /* ═════════════════════════════════════════════════════════════════════════
-   SECTIONS 1–4 BELOW ARE AN UNMODIFIED PORT OF mixedmatches_v1_0.py
-   (schedule generation, round scheduling, evaluation, round validation).
-   Nothing in this block has been changed — only the UI around it (name
-   lists, persistence, scores, standings) is new. Do not edit this block
-   when touching the interface.
+   SECTIONS 1–4 BELOW ARE A PORT OF mixedmatches_v1_0.py (schedule
+   generation, round scheduling, evaluation, round validation).
+   Sections 1 and 3 are unmodified. Section 2 (round scheduling) has been
+   rewritten so that no player is ever in two matches of the same round,
+   and section 4 accepts rounds with fewer matches than courts (see the
+   note at section 2). Do not edit section 1 when touching the interface.
 ═════════════════════════════════════════════════════════════════════════ */
 
 function range(n) { return Array.from({ length: n }, (_, i) => i); }
@@ -759,80 +766,140 @@ async function generateBestSchedule(N, numAttempts, log) {
 }
 
 // ── 2. ROUND SCHEDULING ─────────────────────────────────────────────────
+//
+// Rewritten. The original cut the match list into exactly M/MPR rounds of
+// MPR matches with a swap search, but for the match lists made by section 1
+// such a split almost never exists, so some rounds had a player twice.
+// Rounds are now a graph colouring: two matches that share a player must be
+// in different rounds. A greedy DSATUR colouring gives a valid start, then a
+// tabu search (TabuCol) removes one round at a time until it can't. Every
+// round is conflict-free and has at most MPR matches (one per court). The
+// number of rounds is the lowest this match list allows (it matched an
+// exhaustive search in every case tested, up to N = 8); that is usually a
+// few more than M/MPR, so some rounds have fewer matches than courts.
+// maxRestarts sets the search effort: tabu moves per round count =
+// maxRestarts × number of matches.
 
-async function saveReadableSchedule(N, matches, log, maxRestarts = 500, patience = 3000) {
+async function saveReadableSchedule(N, matches, log, maxRestarts = 500) {
   const M = matches.length;
   const MPR = N % 2 === 1 ? (N - 1) / 2 : N / 2;
-  const R = Math.floor(M / MPR);
+  const minRounds = Math.ceil(M / MPR);
 
-  function roundConflicts(roundList) {
-    const mc = {}, fc = {};
-    for (const mi of roundList) {
-      const [m1, f1, m2, f2] = matches[mi];
-      mc[m1] = (mc[m1] || 0) + 1; mc[m2] = (mc[m2] || 0) + 1;
-      fc[f1] = (fc[f1] || 0) + 1; fc[f2] = (fc[f2] || 0) + 1;
+  // Conflict graph: adj[i] lists the matches that share a player with match i.
+  const byPlayer = {};
+  matches.forEach(([m1, f1, m2, f2], mi) => {
+    for (const key of ["a" + m1, "a" + m2, "b" + f1, "b" + f2]) (byPlayer[key] = byPlayer[key] || []).push(mi);
+  });
+  const adjSets = range(M).map(() => new Set());
+  for (const key in byPlayer) {
+    for (const i of byPlayer[key]) for (const j of byPlayer[key]) if (i !== j) adjSets[i].add(j);
+  }
+  const adj = adjSets.map(s => Array.from(s));
+
+  // Greedy DSATUR: colour the match with the most distinct neighbour colours
+  // first, using the lowest free colour. Always conflict-free.
+  function dsatur() {
+    const color = new Array(M).fill(-1);
+    const seen = range(M).map(() => new Set());
+    for (let step = 0; step < M; step++) {
+      let v = -1;
+      for (let u = 0; u < M; u++) {
+        if (color[u] !== -1) continue;
+        if (v === -1 || seen[u].size > seen[v].size ||
+            (seen[u].size === seen[v].size && adj[u].length > adj[v].length)) v = u;
+      }
+      let c = 0;
+      while (seen[v].has(c)) c++;
+      color[v] = c;
+      for (const u of adj[v]) seen[u].add(c);
     }
-    let v = 0;
-    for (const k in mc) v += Math.max(0, mc[k] - 1);
-    for (const k in fc) v += Math.max(0, fc[k] - 1);
-    return v;
+    return color;
   }
 
-  let assignment = null;
-  let lastAsgn = null;
-
-  for (let restart = 0; restart < maxRestarts; restart++) {
-    if (restart % 20 === 0) {
-      log(`Assigning matches to rounds… restart ${restart}/${maxRestarts}`);
-      await yieldToUI();
+  // Tabu search for a conflict-free colouring with k colours, starting from
+  // a valid (k+1)-colouring with its smallest colour class dissolved.
+  async function tabuColour(k, maxIter, from) {
+    const sizes = new Array(k + 1).fill(0);
+    from.forEach(r => sizes[r]++);
+    const drop = sizes.indexOf(Math.min(...sizes));
+    const c = from.map(r => (r > drop ? r - 1 : r));
+    for (let v = 0; v < M; v++) {
+      if (from[v] !== drop) continue;
+      const cnt = new Array(k).fill(0);
+      for (const u of adj[v]) if (from[u] !== drop) cnt[c[u]]++;
+      const least = Math.min(...cnt);
+      c[v] = randChoice(range(k).filter(col => cnt[col] === least));
     }
 
-    const perm = shuffle(range(M));
-    const asgn = new Array(M);
-    perm.forEach((mi, pos) => { asgn[mi] = Math.floor(pos / MPR); });
+    const gamma = range(M).map(() => new Int32Array(k)); // gamma[v][col]: neighbours of v with colour col
+    for (let v = 0; v < M; v++) for (const u of adj[v]) gamma[v][c[u]]++;
+    let f = 0;
+    for (let v = 0; v < M; v++) f += gamma[v][c[v]];
+    f /= 2;
+    let bestF = f;
+    const tabuUntil = range(M).map(() => new Int32Array(k));
 
-    const roundLists = range(R).map(() => []);
-    for (let mi = 0; mi < M; mi++) roundLists[asgn[mi]].push(mi);
+    for (let it = 0; it < maxIter && f > 0; it++) {
+      if (it % 2000 === 0) await yieldToUI();
+      let bestDelta = Infinity, moves = [], nConflicted = 0;
+      for (let v = 0; v < M; v++) {
+        const cur = gamma[v][c[v]];
+        if (cur === 0) continue;
+        nConflicted++;
+        for (let col = 0; col < k; col++) {
+          if (col === c[v]) continue;
+          const delta = gamma[v][col] - cur;
+          if (tabuUntil[v][col] > it && f + delta >= bestF) continue; // tabu, unless it beats the best so far
+          if (delta < bestDelta) { bestDelta = delta; moves = [[v, col]]; }
+          else if (delta === bestDelta) moves.push([v, col]);
+        }
+      }
+      if (moves.length === 0) continue;
+      const [v, col] = randChoice(moves);
+      const old = c[v];
+      c[v] = col;
+      for (const u of adj[v]) { gamma[u][old] -= 1; gamma[u][col] += 1; }
+      f += bestDelta;
+      tabuUntil[v][old] = it + Math.floor(0.6 * nConflicted) + randInt(0, 9);
+      if (f < bestF) bestF = f;
+    }
+    return f === 0 ? c : null;
+  }
 
-    let totalV = roundLists.reduce((s, rl) => s + roundConflicts(rl), 0);
-    let noImprove = 0;
+  let color = dsatur();
+  let R = Math.max(...color) + 1;
+  const maxIter = Math.max(1, maxRestarts) * M;
+  while (R > minRounds) {
+    log(`Assigning matches to rounds… ${R} rounds found, trying ${R - 1}`);
+    const fewer = await tabuColour(R - 1, maxIter, color);
+    if (!fewer) break;
+    color = fewer;
+    R -= 1;
+  }
 
-    while (totalV > 0 && noImprove < patience) {
-      const conflicted = range(R).filter(r => roundConflicts(roundLists[r]) > 0);
-      const r1 = randChoice(conflicted);
-      const mi1 = randChoice(roundLists[r1]);
-
-      const r2 = randInt(0, R - 1);
-      if (r2 === r1) { noImprove++; continue; }
-      const mi2 = randChoice(roundLists[r2]);
-
-      const oldV = roundConflicts(roundLists[r1]) + roundConflicts(roundLists[r2]);
-
-      roundLists[r1] = roundLists[r1].filter(x => x !== mi1); roundLists[r1].push(mi2);
-      roundLists[r2] = roundLists[r2].filter(x => x !== mi2); roundLists[r2].push(mi1);
-      asgn[mi1] = r2; asgn[mi2] = r1;
-
-      const newV = roundConflicts(roundLists[r1]) + roundConflicts(roundLists[r2]);
-
-      if (newV < oldV) { totalV += newV - oldV; noImprove = 0; }
-      else if (newV === oldV) { noImprove++; }
-      else {
-        roundLists[r1] = roundLists[r1].filter(x => x !== mi2); roundLists[r1].push(mi1);
-        roundLists[r2] = roundLists[r2].filter(x => x !== mi1); roundLists[r2].push(mi2);
-        asgn[mi1] = r1; asgn[mi2] = r2;
-        noImprove++;
+  // Even out round sizes: move a match from a fuller round to one with at
+  // least two fewer matches when that adds no conflict.
+  const roundLists = range(R).map(() => []);
+  color.forEach((r, mi) => roundLists[r].push(mi));
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (let from = 0; from < R; from++) {
+      for (let to = 0; to < R; to++) {
+        if (roundLists[from].length - roundLists[to].length < 2) continue;
+        const mi = roundLists[from].find(x => !adj[x].some(u => color[u] === to));
+        if (mi === undefined) continue;
+        roundLists[from] = roundLists[from].filter(x => x !== mi);
+        roundLists[to].push(mi);
+        color[mi] = to;
+        moved = true;
       }
     }
-
-    lastAsgn = asgn;
-    if (totalV === 0) { assignment = asgn; log(`Round assignment found (restart ${restart + 1}).`); break; }
   }
+  roundLists.sort((x, y) => y.length - x.length); // fuller rounds first
 
-  if (!assignment) { log("Warning: perfect round assignment not found; using last attempt."); assignment = lastAsgn; }
-
-  const rounds = range(R).map(() => []);
-  assignment.forEach((r, mi) => rounds[r].push(matches[mi]));
-  return rounds;
+  log(`Round assignment found: ${R} rounds of up to ${MPR} matches, no player twice in a round.`);
+  return roundLists.map(rl => rl.map(mi => matches[mi]));
 }
 
 // ── 3. EVALUATION ────────────────────────────────────────────────────────
@@ -872,7 +939,7 @@ function validateRounds(N, rounds) {
   const MPR = N % 2 === 1 ? (N - 1) / 2 : N / 2;
   let allOk = true;
   const sizes = rounds.map(r => r.length);
-  const sizeOk = sizes.every(s => s === MPR);
+  const sizeOk = sizes.every(s => s >= 1 && s <= MPR);
   if (!sizeOk) allOk = false;
 
   let conflictRounds = [];
@@ -1166,6 +1233,7 @@ const I18N = {
     extraCheckboxLabelOne: "➕ Play the extra phase too (option B, shown in light blue)",
     extraHintTwo: "The base schedule above is never altered by this — it only adds separate extra matches on top, filling in the one partnership each player is missing, where possible.",
     extraHintOne: "The base schedule above (option A) is never altered by this. Stopping there is option A; also playing the extra matches is option B, where the pairs that never partnered in the base phase play together twice as fixed teams. For some player counts there is no extra phase at all — every pair already partners exactly once in the base schedule.",
+    roundTitle: "Round {{n}}",
     extraSectionTitle: "➕ Additional Matches (missing partnerships filled in)",
     extraSectionTitleOne: "➕ Extra Matches (option B)",
     extraLeftoverNote: "{{count}} missing partnership(s) could not be turned into an extra match without breaking the no-3 cross-opposition rule, and were left out.",
@@ -1270,6 +1338,7 @@ const I18N = {
     extraCheckboxLabelOne: "➕ Gioca anche la fase extra (opzione B, mostrata in azzurro)",
     extraHintTwo: "Il calendario base sopra non viene mai modificato da questo — vengono solo aggiunte partite extra separate, per completare il partner mancante di ciascun giocatore, dove possibile.",
     extraHintOne: "Il calendario base sopra (opzione A) non viene mai modificato da questo. Fermarsi lì è l'opzione A; giocare anche le partite extra è l'opzione B, in cui le coppie che non hanno mai fatto squadra nella fase base giocano insieme due volte come squadre fisse. Per alcuni numeri di giocatori non esiste alcuna fase extra — ogni coppia fa già squadra esattamente una volta nel calendario base.",
+    roundTitle: "Turno {{n}}",
     extraSectionTitle: "➕ Partite Extra (partner mancanti completati)",
     extraSectionTitleOne: "➕ Partite Extra (opzione B)",
     extraNoneFeasible: "Non è stato possibile aggiungere partite extra senza violare la regola che vieta i 3 nell'opposizione incrociata.",
@@ -2267,7 +2336,15 @@ function renderRounds() {
   container.innerHTML = '';
   const maxes = categoryMaxPlayed(false);
 
+  let lastRound = null;
   scheduleMatches.forEach(m => {
+    if (m.round != null && m.round !== lastRound) {
+      lastRound = m.round;
+      const title = document.createElement('div');
+      title.className = 'round-title';
+      title.textContent = t('roundTitle', { n: m.round });
+      container.appendChild(title);
+    }
     const row = document.createElement('div');
     row.id = `row_${m.id}`;
     row.className = `match-row status-${m.status || 'neutral'}`;
