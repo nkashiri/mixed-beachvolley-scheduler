@@ -340,10 +340,29 @@
   body.viewer .score-input::-webkit-inner-spin-button,
   body.viewer .score-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   body.viewer .section-title .n { display: none; }
+  body.viewer .score-inputs:has(.score-input[value=""]) { visibility: hidden; } /* no score yet */
+  /* ── Phones ─────────────────────────────────────────────────────────── */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .table-scroll { overflow-x: auto; }
   @media (max-width: 600px) {
-    .match-row { font-size: 14px; gap: 8px; }
+    body { padding: 20px 16px 60px; }
+    .section { padding: 16px 14px; }
+    input, textarea, select { font-size: 16px !important; } /* iPhones zoom in on smaller text fields */
+    .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat .v { font-size: 18px; }
+    .stat .k { font-size: 10px; }
+    table.standings { font-size: 12px; }
+    table.standings th, table.standings td { padding: 7px 5px; }
+    /* Match rows: names get the full width; score, priority and status go on the line below. */
+    .match-row { font-size: 14px; gap: 8px; flex-wrap: wrap; row-gap: 6px; }
+    .match-row .id { width: 26px; }
+    .match-row .teams { flex: 1 1 calc(100% - 34px); min-width: 0; }
     .match-row .teams b:first-of-type { display: block; }
-    .score-input { width: 42px; height: 32px; font-size: 14px; }
+    .match-row .score-inputs { order: 3; margin-left: 34px; }
+    .match-row .priority-value { order: 4; }
+    .match-row .status-switch { order: 5; margin-left: auto; }
+    .score-input { width: 46px; height: 34px; }
+    body.viewer .score-inputs:has(.score-input[value=""]) { display: none; }
   }
   .extra-note { color: var(--extra); font-size: 12px; margin-bottom: 8px; }
   .match-row.status-neutral .teams b { color: var(--neutral); }
@@ -593,7 +612,7 @@
 
       <div id="standingsTwoCategory">
         <div class="sub-title" data-i18n="categoryAStandingsTitle">🅰️ Category A Standings</div>
-        <table class="standings">
+        <div class="table-scroll"><table class="standings">
           <thead>
             <tr>
               <th data-i18n="thPos">Pos</th>
@@ -606,10 +625,10 @@
             </tr>
           </thead>
           <tbody id="standingsMenBody"></tbody>
-        </table>
+        </table></div>
 
         <div class="sub-title" data-i18n="categoryBStandingsTitle">🅱️ Category B Standings</div>
-        <table class="standings">
+        <div class="table-scroll"><table class="standings">
           <thead>
             <tr>
               <th data-i18n="thPos">Pos</th>
@@ -622,12 +641,12 @@
             </tr>
           </thead>
           <tbody id="standingsWomenBody"></tbody>
-        </table>
+        </table></div>
       </div>
 
       <div id="standingsOneCategory" style="display:none;">
         <div class="sub-title" data-i18n="playersStandingsTitle">🏅 Standings</div>
-        <table class="standings">
+        <div class="table-scroll"><table class="standings">
           <thead>
             <tr>
               <th data-i18n="thPos">Pos</th>
@@ -640,7 +659,7 @@
             </tr>
           </thead>
           <tbody id="standingsSingleBody"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
 

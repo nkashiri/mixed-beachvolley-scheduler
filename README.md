@@ -465,6 +465,9 @@ It also stores the evaluation matrices so a reloaded tournament shows the same h
 | Folder autosave | ✅ (best over `http://localhost` or `https://`) | ❌ (button hidden) |
 | Publish online / live view | ✅ | ✅ |
 
+On phones the layout fits the screen: each match shows the names on top with the score and status below, wide
+tables scroll sideways inside their own box, and text fields are large enough that iPhones don't zoom in.
+
 - **"Select Folder" does nothing** — you opened the file by double-click. Use the online page, serve it locally
   (`python3 -m http.server`) or use Export / Import.
 - **"Couldn't reach the server"** when publishing, or the live page doesn't load — there's no internet, or the
