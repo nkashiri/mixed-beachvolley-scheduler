@@ -108,7 +108,11 @@ can reopen one by selecting it.
 schedule, scores, statuses, settings) as one file; **⬆️ Import Data (JSON)** loads it back exactly as it was.
 This always works, even offline and from `file://`.
 
-**🗑️ Reset / New Tournament** clears the page. It never deletes files already saved on disk.
+**Automatic browser backup (every browser).** Every change is also kept in the browser's own storage. If the
+browser crashes or the tab is closed, reopening the page offers to restore the tournament you were running. This
+copy lives only in that browser (and not at all in a private window), so keep a folder or JSON copy as well.
+
+**🗑️ Reset / New Tournament** clears the page and the browser backup. It never deletes files already saved on disk.
 
 ### 4. Run the tournament day
 
@@ -182,6 +186,26 @@ The link opens a view-only page: the schedule by round with colours for *not sta
 *finished*, the scores, the standings and the heatmaps. It refreshes by itself every 20 seconds while the page
 is open. The home page, https://nkashiri.github.io/mixed-beachvolley-scheduler/, lists all live tournaments.
 
+### Several organizers
+
+Anyone who has the password can help run the tournament from their own phone or laptop: open the tournament's
+link, tap **🔑 Organizer login** and enter the password. The page switches to the organizer view with publishing
+on, and from there they can do everything the organizer can.
+
+Changes from all devices are combined. If two devices change the same match, the later change wins. Editing
+devices pick up each other's changes every 15 seconds (never while someone is typing a score). Generating a new
+schedule on one device replaces it on all of them.
+
+### If the browser crashes
+
+Nothing is lost:
+
+- Reopen the page in the same browser: it offers to restore the tournament you were running, and publishing
+  resumes by itself.
+- With a folder linked (**📁 Select Folder**), every change is also on disk.
+- If the device itself is gone, open the tournament's link on another device and use **🔑 Organizer login**. The
+  online copy has everything up to the last couple of seconds.
+
 ### Good to know
 
 - Online copies are deleted a week after they are first published. Your own files are never touched.
@@ -192,10 +216,13 @@ is open. The home page, https://nkashiri.github.io/mixed-beachvolley-scheduler/,
 
 ### How it works
 
-- The migration in [`supabase/migrations/`](supabase/migrations/) creates a table of tournaments, which anyone can read for 7 days,
-  and two database functions, `publish_tournament` and `unpublish_tournament`. Those functions are the only way
-  to write, and they check the tournament's password, which is stored only as a bcrypt hash in a table no visitor
-  can read.
+- The migrations in [`supabase/migrations/`](supabase/migrations/) create a table of tournaments, which anyone can read for 7 days,
+  and the database functions `publish_tournament`, `unpublish_tournament` and `check_tournament_password`. The
+  first two are the only way to write, and all three check the tournament's password, which is stored only as a
+  bcrypt hash in a table no visitor can read.
+- Each publish says which version of the online copy it was based on. If another device published in the
+  meantime, the database refuses it (HTTP 409); the page then fetches the newer version, puts its own unsent
+  changes back on top and publishes again.
 - The page talks to the database's REST API directly with the project's public key; there is no server of
   its own.
 - Visitors ask for changes with an "only if newer" query, so polling an unchanged tournament costs almost nothing.
@@ -422,7 +449,8 @@ Both folder autosave and **Export** write the same JSON. Its main fields:
 | `singleMatches`, `singleExtraMatches` | one-category matches: `{id, a, b, c, d, scoreA, scoreB, status}` (Team 1 = `a, b`) |
 | `status` | `"neutral"`, `"next"`, `"ongoing"` or `"done"` |
 | `numAttempts`, `maxRestarts`, `extraEnabled` | settings |
-| `onlineEnabled`, `onlineSlug` | whether publishing online is on, and the tournament's name in the public link (the password is never saved in the file) |
+| `onlineEnabled`, `onlineSlug`, `onlineBase` | whether publishing online is on, the tournament's name in the public link, and the version of the online copy last seen (the password is never saved in the file) |
+| `scheduleId` | random id of the generated schedule, so other organizer devices notice a new one |
 
 It also stores the evaluation matrices so a reloaded tournament shows the same heatmaps.
 

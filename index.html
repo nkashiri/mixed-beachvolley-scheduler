@@ -319,6 +319,17 @@
   .viewer-legend .dot.ongoing { background: var(--red); }
   .viewer-legend .dot.done { background: var(--text-dim); }
   .viewer-all { color: var(--blue); font-size: 12.5px; text-decoration: none; }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid #33394a; }
+  .viewer-login { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--panel-border); }
+  .viewer-login .btn-ghost { font-size: 12.5px; padding: 6px 12px; }
+  .viewer-login-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .viewer-login-form input {
+    background: #0f1115; border: 1px solid #33394a; border-radius: 7px; color: var(--text);
+    font-size: 14px; padding: 8px 10px; font-family: var(--mono); width: 220px; max-width: 100%;
+  }
+  .viewer-login-form input:focus { outline: none; border-color: var(--accent); }
+  .backup-text { margin: -6px 0 12px; }
+  body.viewer #backupBanner { display: none !important; }
   body.viewer #configSection, body.viewer #saveSection,
   body.viewer #onlineSection, body.viewer #liveListSection { display: none !important; }
   body.viewer .status-switch, body.viewer .priority-value { display: none; }
@@ -425,11 +436,28 @@
     <div class="hint" id="viewerStatus"></div>
     <div class="viewer-legend" id="viewerLegend"></div>
     <a class="viewer-all" href="./" data-i18n="viewerAllLink">← All live tournaments</a>
+    <div class="viewer-login" id="viewerLogin" style="display:none;">
+      <button type="button" class="btn-ghost" id="viewerLoginBtn" data-i18n="viewerLoginBtn" onclick="showViewerLogin()">🔑 Organizer login</button>
+      <div class="viewer-login-form" id="viewerLoginForm" style="display:none;">
+        <input type="password" id="viewerLoginPassword" autocomplete="current-password" data-i18n-placeholder="viewerLoginPlaceholder" placeholder="Tournament password" onkeydown="if (event.key === 'Enter') viewerLogin()">
+        <button type="button" class="btn-blue" data-i18n="viewerLoginOpen" onclick="viewerLogin()">Open as organizer</button>
+      </div>
+      <div class="hint" id="viewerLoginStatus"></div>
+    </div>
   </div>
 
   <div class="section" id="liveListSection" style="display:none;">
     <div class="section-title" data-i18n="liveListTitle">🔴 Live tournaments</div>
     <div id="liveList"></div>
+  </div>
+
+  <div class="section" id="backupBanner" style="display:none;">
+    <div class="section-title" data-i18n="backupTitle">↩️ Unfinished tournament found</div>
+    <p class="hint backup-text" id="backupText"></p>
+    <div class="btn-row">
+      <button type="button" data-i18n="backupRestore" onclick="restoreBackup()">Restore</button>
+      <button type="button" class="btn-ghost" data-i18n="backupDismiss" onclick="dismissBackup()">Not now</button>
+    </div>
   </div>
 
   <div class="section" id="configSection">
@@ -1312,7 +1340,7 @@ const I18N = {
     extraHintOne: "The base schedule above (option A) is never altered by this. Stopping there is option A; also playing the extra matches is option B, where the pairs that never partnered in the base phase play together twice as fixed teams. For some player counts there is no extra phase at all — every pair already partners exactly once in the base schedule.",
     roundTitle: "Round {{n}}",
     onlineTitle: "🌐 Publish online",
-    onlineIntro: "Visitors can follow the schedule, scores and standings live on a public page. Choose a password: only someone who has it can update the online copy. This device stays the master copy, so keep saving to a folder or exporting JSON. The online copy is deleted a week after it is first published.",
+    onlineIntro: "Visitors can follow the schedule, scores and standings live on a public page. Choose a password: only someone who has it can update the online copy, from this device or from the public link (🔑 Organizer login); changes from several devices are combined. Keep saving to a folder or exporting JSON as well. The online copy is deleted a week after it is first published.",
     onlinePasswordLabel: "Password (at least 6 characters)",
     onlineToggleLabel: "Publish online and keep it updated",
     onlineCopyLink: "📋 Copy link",
@@ -1345,6 +1373,19 @@ const I18N = {
     legendNext: "Next",
     legendOngoing: "On court",
     legendDone: "Finished",
+    onlineMerged: "🔄 Updated with changes from another device at {{time}}",
+    onlineScheduleReplaced: "🔄 The schedule was replaced on another device at {{time}}; changes you hadn't sent yet for the old schedule were dropped.",
+    onlineConflictRetry: "⚠️ Couldn't combine changes with another device. Retrying in 30 seconds.",
+    backupTitle: "↩️ Unfinished tournament found",
+    backupText: "“{{name}}”, last changed {{time}} in this browser. Restore it to carry on where you left off.",
+    backupRestore: "Restore",
+    backupDismiss: "Not now",
+    viewerLoginBtn: "🔑 Organizer login",
+    viewerLoginPlaceholder: "Tournament password",
+    viewerLoginOpen: "Open as organizer",
+    viewerLoginChecking: "Checking…",
+    viewerLoginWrong: "❌ Wrong password.",
+    viewerLoginNoStorage: "❌ This browser can't store data (private window?). Open the page in a normal window.",
     extraSectionTitle: "➕ Additional Matches (missing partnerships filled in)",
     extraSectionTitleOne: "➕ Extra Matches (option B)",
     extraLeftoverNote: "{{count}} missing partnership(s) could not be turned into an extra match without breaking the no-3 cross-opposition rule, and were left out.",
@@ -1451,7 +1492,7 @@ const I18N = {
     extraHintOne: "Il calendario base sopra (opzione A) non viene mai modificato da questo. Fermarsi lì è l'opzione A; giocare anche le partite extra è l'opzione B, in cui le coppie che non hanno mai fatto squadra nella fase base giocano insieme due volte come squadre fisse. Per alcuni numeri di giocatori non esiste alcuna fase extra — ogni coppia fa già squadra esattamente una volta nel calendario base.",
     roundTitle: "Turno {{n}}",
     onlineTitle: "🌐 Pubblica online",
-    onlineIntro: "Chiunque può seguire calendario, punteggi e classifiche in diretta su una pagina pubblica. Scegli una password: solo chi la conosce può aggiornare la copia online. Questo dispositivo resta la copia principale, quindi continua a salvare su cartella o a esportare il JSON. La copia online viene eliminata una settimana dopo la prima pubblicazione.",
+    onlineIntro: "Chiunque può seguire calendario, punteggi e classifiche in diretta su una pagina pubblica. Scegli una password: solo chi la conosce può aggiornare la copia online, da questo dispositivo o dal link pubblico (🔑 Accesso organizzatore); le modifiche di più dispositivi vengono unite. Continua comunque a salvare su cartella o a esportare il JSON. La copia online viene eliminata una settimana dopo la prima pubblicazione.",
     onlinePasswordLabel: "Password (almeno 6 caratteri)",
     onlineToggleLabel: "Pubblica online e mantieni aggiornato",
     onlineCopyLink: "📋 Copia link",
@@ -1484,6 +1525,19 @@ const I18N = {
     legendNext: "Prossima",
     legendOngoing: "In campo",
     legendDone: "Finita",
+    onlineMerged: "🔄 Aggiornato con le modifiche di un altro dispositivo alle {{time}}",
+    onlineScheduleReplaced: "🔄 Il calendario è stato sostituito su un altro dispositivo alle {{time}}; le modifiche non ancora inviate per il vecchio calendario sono state scartate.",
+    onlineConflictRetry: "⚠️ Impossibile unire le modifiche con un altro dispositivo. Nuovo tentativo tra 30 secondi.",
+    backupTitle: "↩️ Trovato un torneo non concluso",
+    backupText: "“{{name}}”, ultima modifica {{time}} in questo browser. Ripristinalo per riprendere da dove avevi lasciato.",
+    backupRestore: "Ripristina",
+    backupDismiss: "Non ora",
+    viewerLoginBtn: "🔑 Accesso organizzatore",
+    viewerLoginPlaceholder: "Password del torneo",
+    viewerLoginOpen: "Apri come organizzatore",
+    viewerLoginChecking: "Verifica…",
+    viewerLoginWrong: "❌ Password errata.",
+    viewerLoginNoStorage: "❌ Questo browser non può salvare dati (finestra privata?). Apri la pagina in una finestra normale.",
     extraSectionTitle: "➕ Partite Extra (partner mancanti completati)",
     extraSectionTitleOne: "➕ Partite Extra (opzione B)",
     extraNoneFeasible: "Non è stato possibile aggiungere partite extra senza violare la regola che vieta i 3 nell'opposizione incrociata.",
@@ -1527,6 +1581,7 @@ function setLanguage(lang) {
   renderFolderStatus();
   renderOnlineStatus();
   renderLiveList();
+  renderBackupBanner();
   if (viewerMode) { renderViewerLegend(); renderViewerStatus(); }
   if (tournamentMode === 'one') {
     if (singleMatches.length > 0) renderAllSingle();
@@ -1638,12 +1693,20 @@ const viewerMode = !!viewerSlug;
 const PUBLISH_DELAY_MS = 1500;   // batches quick edits (scores are saved on every keystroke)
 const RETRY_DELAY_MS = 30000;
 const VIEWER_POLL_MS = 20000;
+const SYNC_POLL_MS = 15000;      // editing devices check for each other's changes
+const BACKUP_KEY = 'bvs_backup';
 
 let onlineEnabled = false;       // organizer: keep the online copy updated
 let onlineSlug = '';             // this tournament's slug, once published
-let publishTimer = null, publishBusy = false, publishAgain = false;
+let onlineBase = null;           // updated_at of the online copy this device last published or loaded
+let pendingEdits = new Map();    // match id -> values changed on this device since the last publish
+let pendingExtra = null;         // extra-matches switch changed on this device since the last publish
+let scheduleId = '';             // random id per generated schedule, so other devices notice a new one
+let localScheduleChanged = false;
+let publishTimer = null, publishBusy = false, publishAgain = false, conflictCount = 0, syncTimer = null;
 let onlineStatusKey = '', onlineStatusVars = {};
 let liveRows = [];
+let backupOffer = null;
 let viewerSince = '', viewerStatusKey = 'viewerLoading', viewerStatusVars = {};
 
 function escapeHtml(s) {
@@ -1685,6 +1748,61 @@ function rememberPassword(slug, pw) { try { localStorage.setItem('bvs_pw:' + slu
 function recallPassword(slug) { try { return localStorage.getItem('bvs_pw:' + slug) || ''; } catch (e) { return ''; } }
 function forgetPassword(slug) { try { localStorage.removeItem('bvs_pw:' + slug); } catch (e) {} }
 
+function tournamentPath(slug) {
+  return '/rest/v1/tournaments?select=name,data,updated_at&slug=eq.' + encodeURIComponent(slug);
+}
+
+// ── Crash backup: every change is also kept in this browser's storage ──
+
+function writeBackup(data) {
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: Date.now(), data })); return true; }
+  catch (e) { return false; }
+}
+function readBackup() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null'); } catch (e) { return null; } }
+function clearBackup() { try { localStorage.removeItem(BACKUP_KEY); } catch (e) {} }
+
+function saveBackup() {
+  if (viewerMode || !(tournamentMode === 'one' ? singleMatches.length : scheduleMatches.length)) return;
+  writeBackup(collectData());
+}
+
+// On the organizer page: offer to bring back the tournament this browser was
+// running, or reopen it straight away after an organizer login (#resume).
+function offerBackup() {
+  const b = readBackup();
+  const d = b && b.data;
+  if (!d || !((d.scheduleMatches || []).length || (d.singleMatches || []).length)) return;
+  if (location.hash === '#resume') {
+    history.replaceState(null, '', location.pathname);
+    applyLoadedData(d);
+    return;
+  }
+  backupOffer = b;
+  renderBackupBanner();
+}
+
+function renderBackupBanner() {
+  const el = document.getElementById('backupBanner');
+  if (!el) return;
+  el.style.display = backupOffer ? 'block' : 'none';
+  if (backupOffer) {
+    document.getElementById('backupText').textContent =
+      t('backupText', { name: backupOffer.data.tournamentName || '—', time: formatDateTime(backupOffer.savedAt) });
+  }
+}
+
+function restoreBackup() {
+  const b = backupOffer;
+  backupOffer = null;
+  renderBackupBanner();
+  if (b) applyLoadedData(b.data);
+}
+
+function dismissBackup() {
+  backupOffer = null;
+  renderBackupBanner();
+}
+
 // ── Organizer side: publishing ──
 
 function setOnlineStatus(key, vars) {
@@ -1704,8 +1822,10 @@ function renderOnlineStatus() {
 
 function stopOnline(statusKey) {
   clearTimeout(publishTimer);
+  stopSync();
   onlineEnabled = false;
   onlineSlug = '';
+  onlineBase = null;
   document.getElementById('onlineToggle').checked = false;
   setOnlineStatus(statusKey);
 }
@@ -1713,21 +1833,27 @@ function stopOnline(statusKey) {
 function restoreOnlineState(data) {
   clearTimeout(publishTimer);
   onlineSlug = data.onlineSlug || '';
+  onlineBase = data.onlineBase || null;
+  pendingEdits.clear();
+  pendingExtra = null;
+  localScheduleChanged = false;
   const pw = onlineSlug ? recallPassword(onlineSlug) : '';
   document.getElementById('onlinePassword').value = pw;
   onlineEnabled = !!(data.onlineEnabled && onlineSlug && pw && onlineConfigured);
   document.getElementById('onlineToggle').checked = onlineEnabled;
-  if (onlineEnabled) { setOnlineStatus('onlineResumed'); schedulePublish(); }
-  else setOnlineStatus(data.onlineEnabled && onlineSlug ? 'onlineResumeNeedsPassword' : '');
+  if (onlineEnabled) { setOnlineStatus('onlineResumed'); startSync(); schedulePublish(); }
+  else { stopSync(); setOnlineStatus(data.onlineEnabled && onlineSlug ? 'onlineResumeNeedsPassword' : ''); }
 }
 
 function onOnlineToggle() {
   const box = document.getElementById('onlineToggle');
   if (!box.checked) {
     clearTimeout(publishTimer);
+    stopSync();
     onlineEnabled = false;
     setOnlineStatus(onlineSlug ? 'onlinePaused' : '');
     writeToFolder();
+    saveBackup();
     return;
   }
   let problem = '';
@@ -1737,6 +1863,7 @@ function onOnlineToggle() {
   else if (!(tournamentMode === 'one' ? singleMatches.length : scheduleMatches.length)) problem = 'onlineNeedSchedule';
   if (problem) { box.checked = false; setOnlineStatus(problem); return; }
   onlineEnabled = true;
+  startSync();
   publishNow();
 }
 
@@ -1755,22 +1882,34 @@ async function publishNow() {
   if (slug.length < 2) slug = 't-' + Math.random().toString(36).slice(2, 8);
   const password = document.getElementById('onlinePassword').value;
   const data = collectData();
-  // Visitors recompute these, so they are not sent.
-  for (const k of ['numAttempts', 'maxRestarts', 'evalTables', 'extraCombinedEval',
-                   'singleEvalTables', 'singleExtraCombinedEval', 'extraChangedCells']) delete data[k];
+  // Visitors recompute the tables, and the online settings only matter on this device.
+  for (const k of ['numAttempts', 'maxRestarts', 'evalTables', 'extraCombinedEval', 'singleEvalTables',
+                   'singleExtraCombinedEval', 'extraChangedCells', 'onlineEnabled', 'onlineSlug', 'onlineBase']) delete data[k];
+  const body = { p_slug: slug, p_name: name, p_password: password, p_data: data };
+  if (onlineBase && onlineSlug === slug) body.p_base = onlineBase; // refused if another device published since
+  const sentEdits = new Map(pendingEdits), sentExtra = pendingExtra, sentSchedule = scheduleId;
+  let conflict = false;
   setOnlineStatus('onlinePublishing');
   try {
-    await supabaseRequest('/rest/v1/rpc/publish_tournament', {
+    const publishedAt = await supabaseRequest('/rest/v1/rpc/publish_tournament', {
       method: 'POST',
-      body: JSON.stringify({ p_slug: slug, p_name: name, p_password: password, p_data: data }),
+      body: JSON.stringify(body),
     });
     const firstPublish = onlineSlug !== slug;
     onlineSlug = slug;
+    onlineBase = publishedAt;
+    conflictCount = 0;
+    for (const [id, v] of sentEdits) if (pendingEdits.get(id) === v) pendingEdits.delete(id);
+    if (pendingExtra === sentExtra) pendingExtra = null;
+    if (scheduleId === sentSchedule) localScheduleChanged = false;
     rememberPassword(slug, password);
     setOnlineStatus('onlinePublished', { time: formatTime(Date.now()) });
+    saveBackup();
     if (firstPublish) writeToFolder(); // keep the slug with the saved tournament
   } catch (e) {
-    if (e.status >= 400 && e.status < 500) {
+    if (e.status === 409 && onlineSlug === slug) {
+      conflict = true; // another device published first: merge, then publish again
+    } else if (e.status >= 400 && e.status < 500) {
       clearTimeout(publishTimer);
       onlineEnabled = false;
       document.getElementById('onlineToggle').checked = false;
@@ -1781,9 +1920,81 @@ async function publishNow() {
     }
   } finally {
     publishBusy = false;
-    if (publishAgain) { publishAgain = false; schedulePublish(); }
+    if (conflict) mergeAfterConflict();
+    else if (publishAgain) { publishAgain = false; schedulePublish(); }
   }
 }
+
+// ── Several editing devices: merge instead of overwriting ──
+
+function notePendingEdit(m) {
+  if (onlineEnabled) pendingEdits.set(m.id, { scoreA: m.scoreA, scoreB: m.scoreB, status: m.status });
+}
+
+// A new schedule replaces the old one on every device instead of being merged.
+function markNewSchedule() {
+  scheduleId = Math.random().toString(36).slice(2, 10);
+  localScheduleChanged = true;
+  pendingEdits.clear();
+  pendingExtra = null;
+}
+
+// Bring in the newest online copy and put this device's unpublished changes
+// back on top (per match; the latest change to a match wins).
+function applyOnlineVersion(row) {
+  if (localScheduleChanged) { onlineBase = row.updated_at; return; } // our new schedule replaces theirs
+  const incoming = sanitizeSnapshot(row.data);
+  const sameSchedule = incoming.scheduleId === scheduleId;
+  if (sameSchedule) {
+    const all = incoming.tournamentMode === 'one'
+      ? incoming.singleMatches.concat(incoming.singleExtraMatches)
+      : incoming.scheduleMatches.concat(incoming.extraMatches);
+    for (const [id, v] of pendingEdits) {
+      const m = all.find(x => x.id === id);
+      if (m) Object.assign(m, v);
+    }
+    if (pendingExtra !== null) incoming.extraEnabled = pendingExtra;
+  } else {
+    pendingEdits.clear();
+    pendingExtra = null;
+  }
+  applyLoadedData(incoming, false);
+  onlineBase = row.updated_at;
+  setOnlineStatus(sameSchedule ? 'onlineMerged' : 'onlineScheduleReplaced', { time: formatTime(Date.now()) });
+  saveBackup();
+  writeToFolder();
+}
+
+async function mergeAfterConflict() {
+  if (++conflictCount > 3) {
+    conflictCount = 0;
+    setOnlineStatus('onlineConflictRetry');
+    schedulePublish(RETRY_DELAY_MS);
+    return;
+  }
+  try {
+    const rows = await supabaseRequest(tournamentPath(onlineSlug));
+    if (rows.length) applyOnlineVersion(rows[0]);
+  } catch (e) { /* the next publish reports any problem */ }
+  publishAgain = false;
+  schedulePublish(200);
+}
+
+async function syncFromOnline() {
+  if (!onlineEnabled || publishBusy || !onlineSlug || !onlineBase) return;
+  const active = document.activeElement;
+  if (active && active.classList && active.classList.contains('score-input')) return; // don't disturb someone typing
+  try {
+    const rows = await supabaseRequest(tournamentPath(onlineSlug) + '&updated_at=gt.' + encodeURIComponent(onlineBase));
+    if (rows.length && !publishBusy) {
+      applyOnlineVersion(rows[0]);
+      if (pendingEdits.size || pendingExtra !== null || localScheduleChanged) schedulePublish();
+    }
+  } catch (e) { /* try again at the next check */ }
+}
+
+function startSync() { clearInterval(syncTimer); syncTimer = setInterval(syncFromOnline, SYNC_POLL_MS); }
+function stopSync() { clearInterval(syncTimer); syncTimer = null; }
 
 async function copyOnlineLink() {
   const link = publicLink(onlineSlug);
@@ -1887,7 +2098,7 @@ async function initViewer() {
 
 async function refreshViewer() {
   try {
-    let path = '/rest/v1/tournaments?select=name,data,updated_at&slug=eq.' + encodeURIComponent(viewerSlug);
+    let path = tournamentPath(viewerSlug);
     if (viewerSince) path += '&updated_at=gt.' + encodeURIComponent(viewerSince);
     const rows = await supabaseRequest(path);
     if (rows.length) {
@@ -1897,6 +2108,7 @@ async function refreshViewer() {
       document.getElementById('viewerName').textContent = name;
       document.title = name + ' · ' + t('appTitle');
       applyLoadedData(sanitizeSnapshot(row.data));
+      document.getElementById('viewerLogin').style.display = 'block';
       setViewerStatus('viewerUpdated', { time: formatTime(viewerSince) });
     } else if (!viewerSince) {
       setViewerStatus('viewerNotFound');
@@ -1906,6 +2118,37 @@ async function refreshViewer() {
   } catch (e) {
     if (viewerSince) setViewerStatus('viewerOffline', { time: formatTime(viewerSince) });
     else setViewerStatus('viewerLoadError', { message: e.message });
+  }
+}
+
+function showViewerLogin() {
+  document.getElementById('viewerLoginForm').style.display = 'flex';
+  document.getElementById('viewerLoginBtn').style.display = 'none';
+  document.getElementById('viewerLoginPassword').focus();
+}
+
+// With the tournament's password, a visitor becomes an organizer on this
+// device: the page checks the password, keeps the latest online copy as this
+// browser's backup and reopens on the organizer page with publishing on.
+async function viewerLogin() {
+  const password = document.getElementById('viewerLoginPassword').value;
+  const status = document.getElementById('viewerLoginStatus');
+  status.textContent = t('viewerLoginChecking');
+  try {
+    const ok = await supabaseRequest('/rest/v1/rpc/check_tournament_password', {
+      method: 'POST',
+      body: JSON.stringify({ p_slug: viewerSlug, p_password: password }),
+    });
+    if (!ok) { status.textContent = t('viewerLoginWrong'); return; }
+    const rows = await supabaseRequest(tournamentPath(viewerSlug));
+    if (!rows.length) { status.textContent = t('viewerNotFound'); return; }
+    const data = Object.assign(sanitizeSnapshot(rows[0].data),
+      { onlineSlug: viewerSlug, onlineEnabled: true, onlineBase: rows[0].updated_at });
+    rememberPassword(viewerSlug, password);
+    if (!writeBackup(data)) { status.textContent = t('viewerLoginNoStorage'); return; }
+    location.href = location.pathname + '#resume';
+  } catch (e) {
+    status.textContent = t('viewerLoadError', { message: e.message });
   }
 }
 
@@ -1923,6 +2166,7 @@ function sanitizeSnapshot(raw) {
     tournamentMode: d.tournamentMode === 'one' ? 'one' : 'two',
     tournamentName: String(d.tournamentName || '').slice(0, 120),
     extraEnabled: d.extraEnabled === true,
+    scheduleId: String(d.scheduleId || '').slice(0, 20),
   };
   let id = 1;
 
@@ -2040,6 +2284,7 @@ window.onload = async function () {
 
   if (viewerMode) { initViewer(); return; }
   loadLiveList();
+  offerBackup();
 
   if (!supportsFS) {
     document.getElementById('fsApiControls').style.display = 'none';
@@ -2143,12 +2388,13 @@ function collectData() {
     maxRestarts: parseInt(document.getElementById('maxRestartsInput').value, 10),
     extraEnabled, extraMatches, extraLeftoverPartnerships, extraMatchesPerPlayer,
     extraChangedCells, extraCombinedEval, extraPlayerList: Array.from(extraPlayerSet),
-    onlineEnabled, onlineSlug,
+    onlineEnabled, onlineSlug, onlineBase, scheduleId,
   };
 }
 
 async function saveDataToStorage() {
   if (viewerMode) return;
+  saveBackup();
   schedulePublish();
   await writeToFolder();
 }
@@ -2209,8 +2455,9 @@ function backfillMatchStatus(arr) {
   return arr;
 }
 
-function applyLoadedData(data) {
+function applyLoadedData(data, restoreOnline = !viewerMode) {
   tournamentMode = data.tournamentMode || 'two';
+  scheduleId = data.scheduleId || '';
 
   menListGlobal = data.menListGlobal || [];
   womenListGlobal = data.womenListGlobal || [];
@@ -2243,7 +2490,7 @@ function applyLoadedData(data) {
   extraPlayerSet = new Set(data.extraPlayerList || []);
   extraMatchesPerPlayer = data.extraMatchesPerPlayer || 0;
   document.getElementById('extraToggle').checked = extraEnabled;
-  if (!viewerMode) restoreOnlineState(data);
+  if (restoreOnline) restoreOnlineState(data);
 
   applyModeVisibility();
 
@@ -2266,6 +2513,7 @@ function applyLoadedData(data) {
 
 function resetTournament() {
   if (confirm(t('confirmReset'))) {
+    clearBackup();
     location.reload();
   }
 }
@@ -2329,6 +2577,7 @@ async function generateTournamentTwo() {
       });
     });
 
+    markNewSchedule();
     computeAdditionalMatches();
 
     rebuildPlayers();
@@ -2389,6 +2638,7 @@ async function generateTournamentOne() {
 
     singleTargetBase = Math.round((4 * baseMatches.length) / N);
     singleTargetFull = Math.round((4 * (baseMatches.length + extraMatches.length)) / N);
+    markNewSchedule();
 
     rebuildPlayersSingle();
     updateStandingsSingle();
@@ -2636,6 +2886,7 @@ function computeAdditionalMatches() {
 function onExtraToggle() {
   if (viewerMode) return;
   extraEnabled = document.getElementById('extraToggle').checked;
+  if (onlineEnabled) pendingExtra = extraEnabled;
   if (tournamentMode === 'one') {
     if (singleMatches.length > 0) {
       updateStandingsSingle();
@@ -2853,6 +3104,7 @@ function setMatchStatus(id, status, isSingle) {
   const m = findMatchById(id, isSingle);
   if (!m) return;
   m.status = status;
+  notePendingEdit(m);
   applyRowStatusUI(id, status);
   refreshPlayerColors(isSingle);
   saveDataToStorage();
@@ -2950,6 +3202,7 @@ function saveScore(id) {
     applyRowStatusUI(id, 'done');
     refreshPlayerColors(false);
   }
+  notePendingEdit(m);
   saveDataToStorage();
   updateStandings();
   refreshPriorityValues(false);
@@ -3053,6 +3306,7 @@ function saveScoreSingle(id) {
     applyRowStatusUI(id, 'done');
     refreshPlayerColors(true);
   }
+  notePendingEdit(m);
   saveDataToStorage();
   updateStandingsSingle();
   refreshPriorityValues(true);
